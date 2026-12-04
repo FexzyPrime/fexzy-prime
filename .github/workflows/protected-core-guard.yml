@@ -1,0 +1,29 @@
+name: Protected Core Guard
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-protected-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Block Prime branches from touching Protected Core
+        run: |
+          BRANCH="${{ github.head_ref }}"
+          echo "Checking PR from branch: $BRANCH"
+          if [[ "$BRANCH" == prime/* ]]; then
+            CHANGED=$(git diff --name-only origin/main...HEAD)
+            echo "Changed files:"
+            echo "$CHANGED"
+            if echo "$CHANGED" | grep -E '^(core/|\.github/)'; then
+              echo "SECURITY VIOLATION: Prime branch attempted to modify Protected Core (/core/ or /.github/)."
+              exit 1
+            fi
+          fi
+          echo "Protected Core integrity verified."

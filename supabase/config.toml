@@ -1,0 +1,10 @@
+project_id = "fexzy-prime"
+
+[functions.prime-chat]
+verify_jwt = false
+
+[functions.prime-memory]
+verify_jwt = false
+
+[functions.prime-budget]
+verify_jwt = false
