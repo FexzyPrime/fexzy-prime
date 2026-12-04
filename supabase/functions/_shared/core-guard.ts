@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = new Set([
   "https://prime.fexzy.me",
+  "https://fexprime.netlify.app",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
@@ -40,9 +41,6 @@ export interface AuthContext {
   userId: string;
 }
 
-/**
- * Verifies the caller is Fexzy's single locked account and returns an RLS-scoped client.
- */
 export async function requireFexzy(req: Request): Promise<AuthContext> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -82,27 +80,17 @@ export class HttpError extends Error {
   }
 }
 
-/**
- * Strips high-risk secrets before anything is written to episodic memory or core facts.
- */
 export function redactSecrets(input: string): string {
   return input
-    // Anthropic, OpenAI, Stripe, GitHub, AWS-style tokens
     .replace(/\b(sk-ant-[A-Za-z0-9\-_]{16,}|sk-[A-Za-z0-9\-_]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED_API_KEY]")
-    // JWTs
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]")
-    // 13-19 digit payment card sequences
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, (match) => {
       const digits = match.replace(/\D/g, "");
       return digits.length >= 13 && digits.length <= 19 ? "[REDACTED_CARD]" : match;
     })
-    // Explicit password / pin / otp / cvv assignments
     .replace(/\b(password|passwd|pin|otp|cvv|secret|token)\s*[:=]\s*\S+/gi, "$1: [REDACTED]");
 }
 
-/**
- * Verified Anthropic Claude 5.5 pricing per 1,000,000 tokens (USD).
- */
 export const CLAUDE_MODELS = {
   haiku: "claude-haiku-5-5",
   sonnet: "claude-sonnet-5-5",
@@ -153,7 +141,6 @@ export function calculateCostUsd(model: string, usage: TokenUsage): number {
   const cacheWrite = usage.cache_creation_input_tokens ?? 0;
   const cacheRead = usage.cache_read_input_tokens ?? 0;
 
-  // Haiku 5.5 long-prompt tier over 100k tokens
   const isHaikuLong = model === "claude-haiku-5-5" &&
     (inputTokens + cacheWrite + cacheRead) > 100_000;
   const multiplier = isHaikuLong ? 5 : 1;
@@ -175,9 +162,6 @@ export interface SpendStatus {
   percent_used: number;
 }
 
-/**
- * Hard-blocks AI calls if the current month's spend reaches 100% of budget_config.monthly_cap_usd.
- */
 export async function enforceMonthlyBudget(
   supabase: SupabaseClient,
 ): Promise<SpendStatus> {
