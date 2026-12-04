@@ -1,0 +1,8 @@
+moonshine-voice
+pocket-tts
+sounddevice
+numpy
+scipy
+requests
+python-dotenv
+keyboard
