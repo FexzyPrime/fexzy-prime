@@ -1,7 +1,9 @@
 export type ChatMode =
   | 'general'
-  | 'marketing'
+  | 'study'
   | 'coding'
+  | 'marketing'
+  | 'brainstorm'
   | 'video'
   | 'inbox'
   | 'self_improve';
@@ -13,7 +15,7 @@ export type WritingChannel =
   | 'gmail'
   | 'marketing';
 
-export type ModelTier = 'auto' | 'haiku' | 'sonnet' | 'opus';
+export type ModelTier = 'auto' | 'gemini' | 'haiku' | 'sonnet' | 'opus';
 
 export interface Conversation {
   id: string;

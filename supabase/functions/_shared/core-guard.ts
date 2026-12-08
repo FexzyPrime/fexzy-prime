@@ -1,17 +1,15 @@
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
-const ALLOWED_ORIGINS = new Set([
-  "https://prime.fexzy.me",
-  "https://fexprime.netlify.app",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-]);
-
 export function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  const allowedOrigin = ALLOWED_ORIGINS.has(origin)
-    ? origin
-    : "https://prime.fexzy.me";
+  const isAllowed =
+    origin === "https://prime.fexzy.me" ||
+    origin === "https://fexprime.netlify.app" ||
+    origin.endsWith(".pages.dev") ||
+    origin.startsWith("http://localhost:") ||
+    origin.startsWith("http://127.0.0.1:");
+
+  const allowedOrigin = isAllowed ? origin : "https://prime.fexzy.me";
 
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
@@ -82,7 +80,7 @@ export class HttpError extends Error {
 
 export function redactSecrets(input: string): string {
   return input
-    .replace(/\b(sk-ant-[A-Za-z0-9\-_]{16,}|sk-[A-Za-z0-9\-_]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED_API_KEY]")
+    .replace(/\b(sk-ant-[A-Za-z0-9\-_]{16,}|sk-[A-Za-z0-9\-_]{20,}|AIza[0-9A-Za-z\-_]{25,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED_API_KEY]")
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]")
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, (match) => {
       const digits = match.replace(/\D/g, "");
@@ -91,13 +89,14 @@ export function redactSecrets(input: string): string {
     .replace(/\b(password|passwd|pin|otp|cvv|secret|token)\s*[:=]\s*\S+/gi, "$1: [REDACTED]");
 }
 
-export const CLAUDE_MODELS = {
+export const AI_MODELS = {
+  gemini: "gemini-2.5-flash",
   haiku: "claude-haiku-5-5",
   sonnet: "claude-sonnet-5-5",
   opus: "claude-opus-5-5",
 } as const;
 
-export type ModelTier = keyof typeof CLAUDE_MODELS;
+export type ModelTier = keyof typeof AI_MODELS;
 
 interface PricingRates {
   input: number;
@@ -107,6 +106,12 @@ interface PricingRates {
 }
 
 const MODEL_PRICING: Record<string, PricingRates> = {
+  "gemini-2.5-flash": {
+    input: 0.15,
+    output: 0.60,
+    cacheWrite5m: 0.15,
+    cacheRead: 0.0375,
+  },
   "claude-haiku-5-5": {
     input: 0.10,
     output: 0.50,
@@ -174,7 +179,7 @@ export async function enforceMonthlyBudget(
   if (Number(status.month_usd) >= Number(status.cap_usd)) {
     throw new HttpError(
       429,
-      `Monthly AI cap reached ($${status.month_usd} / $${status.cap_usd} — ₦${status.month_ngn}). Raise cap in Budget settings to continue.`,
+      `Monthly AI cap reached ($${status.month_usd} / $${status.cap_usd} — ₦${status.month_ngn}). Raise cap in Control settings to continue.`,
     );
   }
   return status;

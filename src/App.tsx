@@ -5,7 +5,6 @@ import {
   Brain,
   ShieldCheck,
   Sliders,
-  Lock,
   LogOut,
   ArrowRight,
   AlertCircle,
@@ -13,6 +12,7 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { TextSkeleton } from './components/ui/Skeleton';
+import { PrimeAvatar } from './components/PrimeAvatar';
 import { ChatView } from './components/ChatView';
 import { MemoryView } from './components/MemoryView';
 import { ApprovalsView } from './components/ApprovalsView';
@@ -117,11 +117,14 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <div className="w-full max-w-xs rounded-2xl bg-white/80 backdrop-blur-xl border border-black/[0.06] p-5 shadow-sm">
-          <p className="text-xs font-semibold text-[#1d1d1f]">Fexzy Prime</p>
-          <div className="mt-2">
-            <TextSkeleton width="w-32" />
+      <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f4f9ff] to-[#dceeff] flex items-center justify-center px-4">
+        <div className="w-full max-w-xs rounded-2xl bg-white/80 backdrop-blur-xl border border-[#1e64c8]/15 p-5 shadow-sm flex items-center gap-3">
+          <PrimeAvatar state="thinking" size="sm" />
+          <div>
+            <p className="text-xs font-semibold text-[#0c2754]">Fexzy Prime</p>
+            <div className="mt-1">
+              <TextSkeleton width="w-28" />
+            </div>
           </div>
         </div>
       </div>
@@ -130,25 +133,21 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 py-10">
+      <div className="min-h-screen bg-gradient-to-br from-[#e4f2ff] via-[#f5faff] to-[#d6ebff] flex items-center justify-center px-4 py-10">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-xs rounded-2xl bg-white/85 backdrop-blur-xl border border-black/[0.06] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)]"
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full max-w-xs rounded-3xl bg-white/85 backdrop-blur-xl border border-[#1e64c8]/15 p-6 shadow-[0_12px_40px_rgba(12,39,84,0.08)]"
         >
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="h-7 w-7 rounded-lg bg-[#1d1d1f] text-white flex items-center justify-center">
-              <Lock className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <h1 className="text-sm font-semibold tracking-tight text-[#1d1d1f]">
-                Fexzy Prime
-              </h1>
-              <p className="text-[11px] font-medium text-neutral-500">
-                Private Vault Access
-              </p>
-            </div>
+          <div className="flex flex-col items-center text-center mb-5">
+            <PrimeAvatar state="idle" size="md" />
+            <h1 className="mt-3 text-sm font-semibold tracking-tight text-[#0c2754]">
+              Fexzy Prime
+            </h1>
+            <p className="text-[11px] font-medium text-[#1e64c8]">
+              Private Neural Vault
+            </p>
           </div>
 
           <form onSubmit={handleSignIn} className="space-y-3">
@@ -162,7 +161,7 @@ export default function App() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="yo@fexzy.me"
-                className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-xs text-[#1d1d1f] placeholder:text-neutral-400 focus:border-[#1d1d1f] focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-[#1e64c8]/20 bg-white px-3 py-2 text-xs text-[#0c2754] placeholder:text-neutral-400 focus:border-[#1e64c8] focus:outline-none transition-colors"
               />
             </div>
 
@@ -176,12 +175,12 @@ export default function App() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-xs text-[#1d1d1f] placeholder:text-neutral-400 focus:border-[#1d1d1f] focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-[#1e64c8]/20 bg-white px-3 py-2 text-xs text-[#0c2754] placeholder:text-neutral-400 focus:border-[#1e64c8] focus:outline-none transition-colors"
               />
             </div>
 
             {authError && (
-              <div className="flex items-start gap-1.5 rounded-lg bg-red-50 border border-red-200/70 px-2.5 py-2 text-[11px] text-red-700">
+              <div className="flex items-start gap-1.5 rounded-xl bg-red-50 border border-red-200/70 px-2.5 py-2 text-[11px] text-red-700">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 <span>{authError}</span>
               </div>
@@ -190,9 +189,9 @@ export default function App() {
             <button
               type="submit"
               disabled={signingIn}
-              className="w-full mt-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1d1d1f] px-3 py-2 text-xs font-medium text-white hover:bg-black/85 disabled:opacity-50 transition-all"
+              className="w-full mt-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1e64c8] to-[#0c2754] px-3 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-50 transition-all shadow-sm"
             >
-              <span>{signingIn ? 'Verifying...' : 'Unlock Prime'}</span>
+              <span>{signingIn ? 'Authenticating...' : 'Wake Fexzy Prime'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </form>
@@ -214,22 +213,20 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] pb-16 md:pb-6">
-      {/* Top Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/75 backdrop-blur-xl">
+    <div className="min-h-screen bg-gradient-to-br from-[#eaf4ff] via-[#f6faff] to-[#dfeeff] pb-16 md:pb-6">
+      {/* Top Frosted Glass Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#1e64c8]/15 bg-white/75 backdrop-blur-xl">
         <div className="mx-auto max-w-6xl px-4 h-12 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-lg bg-[#1d1d1f] text-white flex items-center justify-center text-[11px] font-semibold">
-              FP
-            </div>
-            <span className="text-xs font-semibold tracking-tight text-[#1d1d1f]">
+            <PrimeAvatar state="idle" size="sm" />
+            <span className="text-xs font-semibold tracking-tight text-[#0c2754]">
               Fexzy Prime
             </span>
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                 device?.is_online
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-black/[0.04] text-neutral-500'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                  : 'bg-sky-50 text-[#0c2754]/70 border border-[#1e64c8]/15'
               }`}
             >
               <span
@@ -241,7 +238,7 @@ export default function App() {
             </span>
           </div>
 
-          {/* Desktop Nav */}
+          {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-1">
             {navItems.map((item) => (
               <button
@@ -249,14 +246,14 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                   activeTab === item.id
-                    ? 'bg-[#1d1d1f] text-white'
-                    : 'text-neutral-600 hover:bg-black/[0.05] hover:text-[#1d1d1f]'
+                    ? 'bg-[#0c2754] text-white shadow-sm'
+                    : 'text-[#0c2754]/75 hover:bg-[#1e64c8]/[0.08] hover:text-[#0c2754]'
                 }`}
               >
                 {item.icon}
                 <span>{item.label}</span>
                 {item.badge && (
-                  <span className="rounded-full bg-amber-400 text-[#1d1d1f] px-1.5 text-[10px] font-semibold">
+                  <span className="rounded-full bg-amber-400 text-[#0c2754] px-1.5 text-[10px] font-semibold">
                     {item.badge}
                   </span>
                 )}
@@ -266,7 +263,7 @@ export default function App() {
 
           <button
             onClick={handleSignOut}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1e64c8]/20 bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#0c2754] hover:bg-sky-50 transition-colors"
           >
             <LogOut className="h-3 w-3" />
             <span>Lock</span>
@@ -274,15 +271,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content with Smooth Page Transitions */}
-      <main className="mx-auto max-w-6xl px-4 pt-4">
+      {/* Main Content with Smooth Page Landing Animations */}
+      <main className="mx-auto max-w-6xl px-4 pt-3.5">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             {activeTab === 'chat' && (
               <ChatView device={device} onQueueLaptopTask={handleQueueLaptopTask} />
@@ -299,20 +296,20 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-black/[0.07] bg-white/85 backdrop-blur-xl px-2 py-1.5">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1e64c8]/15 bg-white/85 backdrop-blur-xl px-2 py-1.5">
         <div className="grid grid-cols-4 gap-1">
           {navItems.map((item) => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition-colors ${
-                activeTab === item.id ? 'bg-[#1d1d1f] text-white' : 'text-neutral-500'
+                activeTab === item.id ? 'bg-[#0c2754] text-white' : 'text-[#0c2754]/70'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
               {item.badge && (
-                <span className="absolute top-1 right-4 h-4 min-w-[16px] rounded-full bg-amber-400 text-[#1d1d1f] px-1 text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-1 right-4 h-4 min-w-[16px] rounded-full bg-amber-400 text-[#0c2754] px-1 text-[9px] font-bold flex items-center justify-center">
                   {item.badge}
                 </span>
               )}

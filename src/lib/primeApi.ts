@@ -26,6 +26,7 @@ export interface StreamChatParams {
   onMeta?: (meta: {
     conversation_id: string;
     model_used: string;
+    provider?: string;
     laptop_online: boolean;
   }) => void;
   onDelta: (chunk: string) => void;
@@ -63,7 +64,7 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     } catch {
       if (res.status === 404) {
         errMsg =
-          'prime-chat Edge Function is not deployed yet. Deploy Milestone 1.2 functions and add your Anthropic API key in Supabase to start chatting.';
+          'prime-chat Edge Function is not deployed yet. Run "npx supabase functions deploy prime-chat" in Codespaces.';
       }
     }
     throw new Error(errMsg);
@@ -136,11 +137,11 @@ export async function callMemoryFunction(
     } catch {
       if (res.status === 404) {
         errMsg =
-          'prime-memory Edge Function is not deployed yet (needed for vector embeddings on Episodic Memories & Style Samples).';
+          'prime-memory Edge Function is not deployed yet. Run "npx supabase functions deploy prime-memory".';
       }
     }
     throw new Error(errMsg);
   }
 
   return res.json();
-} 
+}
