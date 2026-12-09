@@ -15,7 +15,30 @@ export type WritingChannel =
   | 'gmail'
   | 'marketing';
 
-export type ModelTier = 'auto' | 'gemini' | 'haiku' | 'sonnet' | 'opus';
+export type ModelTier =
+  | 'auto'
+  | 'claude-haiku-5-5'
+  | 'claude-sonnet-5-5'
+  | 'claude-opus-5-5'
+  | 'gemini-4-hydrogen'
+  | 'gemini-4-neon'
+  | 'gemini-4-carbon';
+
+export type AvatarState = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export interface PrimeStreamMeta {
+  conversation_id: string;
+  model_used: string;
+  provider?: string;
+  laptop_online: boolean;
+  mode?: ChatMode;
+  mode_changed?: boolean;
+  previous_model?: string | null;
+  model_changed?: boolean;
+  failover_used?: boolean;
+  failover_reason?: string | null;
+  thinking_enabled?: boolean;
+}
 
 export interface Conversation {
   id: string;
@@ -31,7 +54,13 @@ export interface ChatMessage {
   conversation_id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  thinking?: string | null;
   model_used?: string | null;
+  provider?: string | null;
+  mode_used?: ChatMode | null;
+  model_changed?: boolean;
+  failover_used?: boolean;
+  failover_reason?: string | null;
   tokens_in?: number;
   tokens_out?: number;
   cache_read_tokens?: number;

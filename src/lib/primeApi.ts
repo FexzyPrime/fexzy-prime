@@ -1,5 +1,10 @@
 import { supabase } from './supabase';
-import type { ChatMode, ModelTier, WritingChannel } from '../types/prime';
+import type {
+  ChatMode,
+  ModelTier,
+  PrimeStreamMeta,
+  WritingChannel,
+} from '../types/prime';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -23,17 +28,17 @@ export interface StreamChatParams {
   mode: ChatMode;
   channel: WritingChannel;
   model_tier: ModelTier;
-  onMeta?: (meta: {
-    conversation_id: string;
-    model_used: string;
-    provider?: string;
-    laptop_online: boolean;
-  }) => void;
+  voice_mode?: boolean;
+  signal?: AbortSignal;
+  onMeta?: (meta: PrimeStreamMeta) => void;
+  onThinking?: (chunk: string) => void;
   onDelta: (chunk: string) => void;
   onDone?: (done: {
     conversation_id: string;
     message_id?: string;
     model_used: string;
+    mode?: ChatMode;
+    failover_used?: boolean;
     cost_usd: number;
   }) => void;
 }
@@ -46,6 +51,7 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     mode: params.mode,
     channel: params.channel,
     stream: true,
+    voice_mode: Boolean(params.voice_mode),
   };
   if (params.conversation_id) body.conversation_id = params.conversation_id;
   if (params.model_tier !== 'auto') body.model_tier = params.model_tier;
@@ -54,6 +60,7 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal: params.signal,
   });
 
   if (!res.ok) {
@@ -83,14 +90,14 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
 
-    const blocks = buffer.split('\n\n');
+    const blocks = buffer.split(/\r?\n\r?\n/);
     buffer = blocks.pop() ?? '';
 
     for (const block of blocks) {
       let eventName = 'message';
       const dataLines: string[] = [];
 
-      for (const line of block.split('\n')) {
+      for (const line of block.split(/\r?\n/)) {
         if (line.startsWith('event:')) {
           eventName = line.slice(6).trim();
         } else if (line.startsWith('data:')) {
@@ -102,14 +109,28 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
       const rawData = dataLines.join('\n');
       if (rawData === '[DONE]') continue;
 
-      const parsed = JSON.parse(rawData);
+      let parsed: Record<string, any>;
+      try {
+        parsed = JSON.parse(rawData);
+      } catch {
+        continue;
+      }
 
       if (eventName === 'meta' && params.onMeta) {
-        params.onMeta(parsed);
+        params.onMeta(parsed as PrimeStreamMeta);
+      } else if (eventName === 'thinking' && parsed.text && params.onThinking) {
+        params.onThinking(parsed.text);
       } else if (eventName === 'delta' && parsed.text) {
         params.onDelta(parsed.text);
       } else if (eventName === 'done' && params.onDone) {
-        params.onDone(parsed);
+        params.onDone(parsed as {
+          conversation_id: string;
+          message_id?: string;
+          model_used: string;
+          mode?: ChatMode;
+          failover_used?: boolean;
+          cost_usd: number;
+        });
       } else if (eventName === 'error') {
         throw new Error(parsed.message ?? 'Prime stream failed.');
       }

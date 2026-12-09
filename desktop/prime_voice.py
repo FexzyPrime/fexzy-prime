@@ -2,9 +2,9 @@ import json
 import os
 import queue
 import re
-import sys
 import threading
 import time
+from dataclasses import dataclass
 import keyboard
 import numpy as np
 import requests
@@ -22,17 +22,157 @@ PRIME_EMAIL = os.getenv("PRIME_EMAIL", "")
 PRIME_PASSWORD = os.getenv("PRIME_PASSWORD", "")
 ALLOW_STANDALONE_FEXZY = os.getenv("ALLOW_STANDALONE_FEXZY", "false").lower() == "true"
 
+# 1.0 preserves your natural vocal pitch & formants cleanly
+BASE_TEMPO = float(os.getenv("PRIME_VOICE_SPEED", "1.0"))
+PAUSE_SCALE = float(os.getenv("PRIME_PAUSE_SCALE", "1.0"))
+
 VOICES_DIR = os.path.join(BASE_DIR, "voices")
 VOICE_STATE_PATH = os.path.join(VOICES_DIR, "fexzy_voice.safetensors")
-VOICE_WAV_PATH = os.path.join(VOICES_DIR, "fexzy_voice.wav")
+VOICE_WAV_PATH = os.path.join(VOICES_DIR, "bandlab_24k.wav")
 
 DEVICE_ID = "fexzy-elitebook"
 CONVERSATION_WINDOW_SEC = 18.0
 
 
-class SupabaseClient:
-    """Lightweight single-user Supabase Auth + REST + Edge Function client."""
+@dataclass
+class SpokenSegment:
+    text: str
+    speed: float
+    pause_after: float
+    take_breath: bool = False
 
+
+class AutonomousProsodyPlanner:
+    PIVOT_WORDS = {
+        "but", "however", "actually", "honestly", "basically", "look",
+        "listen", "wait", "so", "because", "though", "although", "instead",
+        "meanwhile", "anyway", "well", "now", "plus", "yet",
+    }
+
+    CLAUSE_BREAK_WORDS = {
+        "and", "but", "so", "because", "which", "while", "when", "if",
+        "unless", "once", "before", "after", "since", "though", "or",
+    }
+
+    def sanitize_raw_text(self, text: str) -> str:
+        text = re.sub(r"```[\s\S]*?```", " I've dropped the code in your web app. ", text)
+        text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
+        text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.MULTILINE)
+        text = re.sub(r"^\s*\d+\.\s+", "", text, flags=re.MULTILINE)
+        text = re.sub(r"[`*_#>~]", "", text)
+        text = re.sub(r"\n{2,}", "\n\n", text)
+        text = re.sub(r"[ \t]+", " ", text)
+        return text.strip()
+
+    def _split_long_clause(self, clause: str, max_words: int = 13) -> list[str]:
+        words = clause.split()
+        if len(words) <= max_words:
+            return [clause]
+
+        chunks: list[str] = []
+        current: list[str] = []
+
+        for word in words:
+            clean_w = re.sub(r"[^a-zA-Z]", "", word).lower()
+            if len(current) >= 8 and clean_w in self.CLAUSE_BREAK_WORDS:
+                chunks.append(" ".join(current))
+                current = [word]
+            elif len(current) >= 15:
+                chunks.append(" ".join(current))
+                current = [word]
+            else:
+                current.append(word)
+
+        if current:
+            if chunks and len(current) <= 2:
+                chunks[-1] = f"{chunks[-1]} {' '.join(current)}"
+            else:
+                chunks.append(" ".join(current))
+
+        return chunks
+
+    def plan(self, raw_text: str) -> list[SpokenSegment]:
+        cleaned = self.sanitize_raw_text(raw_text)
+        if not cleaned:
+            return []
+
+        paragraphs = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
+        segments: list[SpokenSegment] = []
+        words_since_breath = 0
+
+        for p_idx, para in enumerate(paragraphs):
+            para_line = re.sub(r"\s+", " ", para)
+            raw_pieces = re.findall(r"[^.!?;:—,]+(?:[.!?;:—,]+|$)", para_line)
+
+            for piece in raw_pieces:
+                piece = piece.strip()
+                if not piece or not re.search(r"[a-zA-Z0-9]", piece):
+                    continue
+
+                if (
+                    piece.endswith(",")
+                    and segments
+                    and not segments[-1].text.endswith((".", "!", "?", ";", ":"))
+                    and (words_since_breath + len(piece.split())) <= 12
+                ):
+                    segments[-1].text = f"{segments[-1].text} {piece}"
+                    words_since_breath += len(piece.split())
+                    continue
+
+                sub_clauses = self._split_long_clause(piece)
+
+                for s_idx, sub in enumerate(sub_clauses):
+                    word_count = len(sub.split())
+                    first_word = re.sub(r"[^a-zA-Z]", "", sub.split()[0]).lower()
+                    is_last_sub = s_idx == len(sub_clauses) - 1
+
+                    if segments and first_word in self.PIVOT_WORDS:
+                        segments[-1].pause_after = max(segments[-1].pause_after, 0.24 * PAUSE_SCALE)
+
+                    speed = 1.0 * BASE_TEMPO
+                    words_since_breath += word_count
+                    need_breath = words_since_breath >= 12
+
+                    if not is_last_sub:
+                        pause = 0.21
+                    elif sub.endswith("?"):
+                        pause = 0.42
+                        need_breath = True
+                    elif sub.endswith((".", "!")):
+                        pause = 0.34 if word_count >= 7 else 0.28
+                        need_breath = True
+                    elif sub.endswith((":", ";", "—")):
+                        pause = 0.26
+                    elif sub.endswith(","):
+                        pause = 0.17
+                    else:
+                        pause = 0.22
+
+                    if need_breath:
+                        pause = max(pause, 0.28)
+                        words_since_breath = 0
+
+                    segments.append(
+                        SpokenSegment(
+                            text=sub,
+                            speed=speed,
+                            pause_after=pause * PAUSE_SCALE,
+                            take_breath=need_breath,
+                        )
+                    )
+
+            if segments and p_idx < len(paragraphs) - 1:
+                segments[-1].pause_after = max(segments[-1].pause_after, 0.48 * PAUSE_SCALE)
+                segments[-1].take_breath = True
+                words_since_breath = 0
+
+        if segments:
+            segments[-1].pause_after = 0.0
+
+        return segments
+
+
+class SupabaseClient:
     def __init__(self):
         self.access_token = None
         self.refresh_token = None
@@ -42,7 +182,7 @@ class SupabaseClient:
     def login(self):
         if not all([SUPABASE_URL, SUPABASE_ANON_KEY, PRIME_EMAIL, PRIME_PASSWORD]):
             raise RuntimeError(
-                "Missing desktop/.env values. Copy desktop/.env.example to desktop/.env and fill in your credentials."
+                "Missing desktop/.env values. Verify SUPABASE_URL, SUPABASE_ANON_KEY, PRIME_EMAIL, and PRIME_PASSWORD."
             )
 
         res = requests.post(
@@ -105,12 +245,13 @@ class SupabaseClient:
             pass
         return False
 
-    def stream_chat(self, message: str, conversation_id: str | None):
+    def stream_chat(self, message: str, conversation_id: str | None, mode: str = "general"):
         payload = {
             "message": message,
-            "mode": "general",
+            "mode": mode,
             "channel": "general",
             "stream": True,
+            "voice_mode": True,
         }
         if conversation_id:
             payload["conversation_id"] = conversation_id
@@ -142,12 +283,11 @@ class SupabaseClient:
 
 
 class FexzyVoiceEngine:
-    """CPU-native Kyutai Pocket TTS engine with instant Kill Switch cancellation."""
-
     def __init__(self):
         print("[Voice] Loading Kyutai Pocket TTS on CPU...")
         self.model = TTSModel.load_model()
         self.sample_rate = self.model.sample_rate
+        self.planner = AutonomousProsodyPlanner()
 
         if os.path.exists(VOICE_STATE_PATH):
             print("[Voice] Loading your cloned voice (.safetensors)...")
@@ -156,19 +296,49 @@ class FexzyVoiceEngine:
             print("[Voice] Loading your cloned voice (.wav)...")
             self.voice_state = self.model.get_state_for_audio_prompt(VOICE_WAV_PATH)
         else:
-            print("[Voice] No fexzy_voice.wav found yet — using default voice until you run record_voice.py.")
+            print("[Voice] No cloned voice found yet — using fallback voice.")
             self.voice_state = self.model.get_state_for_audio_prompt("alba")
 
-    def clean_for_speech(self, text: str) -> str:
-        # Strip markdown symbols so Prime sounds natural, not robotic
-        text = re.sub(r"```[\s\S]*?```", " I've put the code block in your web app. ", text)
-        text = re.sub(r"[`*_#>]", "", text)
-        text = re.sub(r"\s+", " ", text).strip()
-        return text
+    def _time_stretch_pcm(self, pcm: np.ndarray, speed: float) -> np.ndarray:
+        if abs(speed - 1.0) < 0.01 or len(pcm) < 16:
+            return pcm
+        new_len = max(1, int(len(pcm) / speed))
+        old_idx = np.linspace(0.0, len(pcm) - 1, num=len(pcm), dtype=np.float32)
+        new_idx = np.linspace(0.0, len(pcm) - 1, num=new_len, dtype=np.float32)
+        return np.interp(new_idx, old_idx, pcm).astype(np.float32)
 
-    def speak(self, text: str, stop_event: threading.Event):
-        cleaned = self.clean_for_speech(text)
-        if not cleaned or stop_event.is_set():
+    def _write_natural_pause(
+        self,
+        stream: sd.OutputStream,
+        seconds: float,
+        take_breath: bool,
+        stop_event: threading.Event,
+    ):
+        if seconds <= 0 or stop_event.is_set():
+            return
+        total_samples = int(self.sample_rate * seconds)
+        if total_samples <= 0:
+            return
+
+        t = np.linspace(0.0, 1.0, num=total_samples, dtype=np.float32)
+        buffer = np.random.normal(0.0, 0.00018, total_samples).astype(np.float32)
+
+        if take_breath and seconds >= 0.26:
+            breath_env = np.sin(np.pi * np.clip((t - 0.25) / 0.55, 0.0, 1.0)) ** 2
+            breath_noise = np.random.normal(0.0, 0.0014, total_samples).astype(np.float32)
+            breath_noise = np.convolve(breath_noise, np.ones(12, dtype=np.float32) / 12.0, mode="same")
+            buffer += breath_noise * breath_env
+
+        chunk_size = 1024
+        idx = 0
+        while idx < total_samples and not stop_event.is_set():
+            end = min(idx + chunk_size, total_samples)
+            stream.write(buffer[idx:end, np.newaxis])
+            idx = end
+
+    def speak(self, raw_text: str, stop_event: threading.Event):
+        segments = self.planner.plan(raw_text)
+        if not segments or stop_event.is_set():
             return
 
         with sd.OutputStream(
@@ -176,25 +346,33 @@ class FexzyVoiceEngine:
             channels=1,
             dtype="float32",
         ) as stream:
-            for chunk in self.model.generate_audio_stream(
-                self.voice_state,
-                cleaned,
-                copy_state=True,
-                stop=stop_event,
-            ):
+            for seg in segments:
                 if stop_event.is_set():
                     break
-                pcm = chunk.detach().cpu().numpy().astype(np.float32)
-                if pcm.ndim == 1:
-                    pcm = pcm[:, np.newaxis]
-                stream.write(pcm)
+
+                audio_tensor = self.model.generate_audio(
+                    self.voice_state,
+                    seg.text,
+                    copy_state=True,
+                )
+                if stop_event.is_set():
+                    break
+
+                pcm = audio_tensor.detach().cpu().numpy().astype(np.float32).reshape(-1)
+                pcm = self._time_stretch_pcm(pcm, seg.speed)
+
+                chunk_size = 1024
+                idx = 0
+                while idx < len(pcm) and not stop_event.is_set():
+                    end = min(idx + chunk_size, len(pcm))
+                    stream.write(pcm[idx:end, np.newaxis])
+                    idx = end
+
+                if seg.pause_after > 0 and not stop_event.is_set():
+                    self._write_natural_pause(stream, seg.pause_after, seg.take_breath, stop_event)
 
 
 def extract_wake_command(transcript: str) -> tuple[bool, str]:
-    """
-    Matches 'Hey Prime', 'Yo Prime', 'Fexzy Prime' (plus 'Fexzy' if enabled).
-    Returns (triggered, command_after_wake_word).
-    """
     patterns = [
         r"\b(?:hey|yo|hi|okay|ok)\s+prime\b[:,.\s]*",
         r"\bfexzy\s+prime\b[:,.\s]*",
@@ -224,6 +402,7 @@ class FexzyPrimeDesktop:
         self.mute_until = 0.0
         self.active_until = 0.0
         self.conversation_id: str | None = None
+        self.active_mode: str = "general"
 
     def trigger_kill_switch(self):
         print("\n[KILL SWITCH] Ctrl+Shift+K pressed — silencing Prime immediately.")
@@ -239,7 +418,6 @@ class FexzyPrimeDesktop:
         while not self.shutdown_event.is_set():
             self.sb.set_online_status(True)
             if self.sb.check_safe_mode():
-                # If Kill Switch / Safe Mode was toggled remotely from prime.fexzy.me
                 self.stop_speaking.set()
             self.shutdown_event.wait(20.0)
 
@@ -248,7 +426,6 @@ class FexzyPrimeDesktop:
         if not text:
             return
 
-        # Echo guard: ignore anything picked up while Prime is talking or within 0.7s after
         if self.is_speaking or time.time() < self.mute_until:
             return
 
@@ -260,11 +437,9 @@ class FexzyPrimeDesktop:
             if remainder:
                 self.command_queue.put(remainder)
             else:
-                # User just said "Hey Prime" — open conversation window
                 self.active_until = now + CONVERSATION_WINDOW_SEC
                 self.command_queue.put("__WAKE_ACK__")
         elif now <= self.active_until:
-            # Follow-up sentence inside active conversation window
             self.command_queue.put(text)
 
     def speak_safely(self, text: str):
@@ -294,22 +469,31 @@ class FexzyPrimeDesktop:
             self.is_speaking = True
 
             sentence_buf = ""
-            full_reply = ""
             try:
-                for event_name, data in self.sb.stream_chat(cmd, self.conversation_id):
+                for event_name, data in self.sb.stream_chat(
+                    cmd, self.conversation_id, self.active_mode
+                ):
                     if self.stop_speaking.is_set():
                         break
 
-                    if event_name == "meta" and data.get("conversation_id"):
-                        self.conversation_id = data["conversation_id"]
+                    if event_name == "meta":
+                        if data.get("conversation_id"):
+                            self.conversation_id = data["conversation_id"]
+                        if data.get("mode"):
+                            self.active_mode = data["mode"]
+                        failover_tag = " [FAILOVER]" if data.get("failover_used") else ""
+                        print(
+                            f"[Brain] Mode: {self.active_mode.upper()} | "
+                            f"Model: {data.get('model_used', 'auto')}{failover_tag}"
+                        )
+                    elif event_name == "thinking":
+                        continue
                     elif event_name == "delta" and data.get("text"):
                         chunk = data["text"]
-                        full_reply += chunk
                         sentence_buf += chunk
                         print(chunk, end="", flush=True)
 
-                        # Speak sentence-by-sentence for low-latency conversation
-                        if re.search(r"[.!?]\s+$", sentence_buf) and len(sentence_buf) >= 24:
+                        if re.search(r"[.!?]\s+$", sentence_buf) and len(sentence_buf) >= 45:
                             self.voice.speak(sentence_buf, self.stop_speaking)
                             sentence_buf = ""
                     elif event_name == "error":
@@ -335,26 +519,25 @@ class FexzyPrimeDesktop:
         print("[Auth] Connected! Marking HP EliteBook Online in Supabase...")
         self.sb.set_online_status(True)
 
-        # Register global Kill Switch hotkey
         keyboard.add_hotkey("ctrl+shift+k", self.trigger_kill_switch)
 
-        # Start heartbeat and response worker threads
         threading.Thread(target=self.heartbeat_loop, daemon=True).start()
         threading.Thread(target=self.worker_loop, daemon=True).start()
 
-        print("[Mic] Loading local Moonshine Voice STT on CPU (first launch downloads model)...")
+        print("[Mic] Loading local Moonshine Voice STT on CPU...")
         mic = MicTranscriber().language("en").on_line(self.on_spoken_line)
         mic.load()
 
         wake_list = "Hey Prime, Yo Prime, Fexzy Prime" + (", Fexzy" if ALLOW_STANDALONE_FEXZY else "")
         print("\n====================================================")
-        print("  FEXZY PRIME IS LIVE ON WINDOWS 11 ($0 VOICE)")
+        print("  FEXZY PRIME IS LIVE ON WINDOWS 11")
         print(f"  Wake words : {wake_list}")
+        print("  Brain      : Auto Mode + Adaptive Thinking + Claude/Gemini Failover")
         print("  Kill switch: Ctrl + Shift + K (stops Prime speaking)")
         print("  Quit       : Ctrl + C")
         print("====================================================\n")
 
-        self.speak_safely("Prime is online.")
+        self.speak_safely("Yo Fexzy, Prime is online and ready.")
 
         with mic:
             mic.start()
