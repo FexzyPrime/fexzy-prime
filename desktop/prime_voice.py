@@ -31,7 +31,7 @@ VOICE_STATE_PATH = os.path.join(VOICES_DIR, "fexzy_voice.safetensors")
 VOICE_WAV_PATH = os.path.join(VOICES_DIR, "bandlab_24k.wav")
 
 DEVICE_ID = "fexzy-elitebook"
-CONVERSATION_WINDOW_SEC = 18.0
+CONVERSATION_WINDOW_SEC = 20.0
 
 
 @dataclass
@@ -55,7 +55,13 @@ class AutonomousProsodyPlanner:
     }
 
     def sanitize_raw_text(self, text: str) -> str:
-        text = re.sub(r"```[\s\S]*?```", " I've dropped the code in your web app. ", text)
+        text = re.sub(r"<prime_ui>[\s\S]*?</prime_ui>", " ", text)
+        text = re.sub(
+            r"<prime_illustration[\s\S]*?</prime_illustration>",
+            " I've put a visual diagram on your screen. ",
+            text,
+        )
+        text = re.sub(r"```[\s\S]*?```", " I've dropped the code on your screen. ", text)
         text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
         text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.MULTILINE)
         text = re.sub(r"^\s*\d+\.\s+", "", text, flags=re.MULTILINE)
@@ -249,6 +255,7 @@ class SupabaseClient:
         payload = {
             "message": message,
             "mode": mode,
+            "model": "auto",
             "channel": "general",
             "stream": True,
             "voice_mode": True,
@@ -261,7 +268,7 @@ class SupabaseClient:
             headers=self.headers(),
             json=payload,
             stream=True,
-            timeout=90,
+            timeout=120,
         ) as res:
             if not res.ok:
                 raise RuntimeError(f"prime-chat error ({res.status_code}): {res.text}")
@@ -272,6 +279,7 @@ class SupabaseClient:
                     continue
                 line = raw_line.strip()
                 if not line:
+                    event_name = "message"
                     continue
                 if line.startswith("event:"):
                     event_name = line[6:].strip()
@@ -279,7 +287,10 @@ class SupabaseClient:
                     data_str = line[5:].strip()
                     if not data_str or data_str == "[DONE]":
                         continue
-                    yield event_name, json.loads(data_str)
+                    try:
+                        yield event_name, json.loads(data_str)
+                    except json.JSONDecodeError:
+                        continue
 
 
 class FexzyVoiceEngine:
@@ -293,7 +304,7 @@ class FexzyVoiceEngine:
             print("[Voice] Loading your cloned voice (.safetensors)...")
             self.voice_state = self.model.get_state_for_audio_prompt(VOICE_STATE_PATH)
         elif os.path.exists(VOICE_WAV_PATH):
-            print("[Voice] Loading your cloned voice (.wav)...")
+            print("[Voice] Loading your cloned voice (bandlab_24k.wav)...")
             self.voice_state = self.model.get_state_for_audio_prompt(VOICE_WAV_PATH)
         else:
             print("[Voice] No cloned voice found yet — using fallback voice.")
@@ -373,13 +384,16 @@ class FexzyVoiceEngine:
 
 
 def extract_wake_command(transcript: str) -> tuple[bool, str]:
+    """
+    Matches wake phrases reliably even when Moonshine STT inserts commas/periods
+    (e.g., 'Hey, Prime!', 'Yo, Prime.', 'Fexzy Prime') or common phonetic variants.
+    """
     patterns = [
-        r"\b(?:hey|yo|hi|okay|ok)\s+prime\b[:,.\s]*",
-        r"\bfexzy\s+prime\b[:,.\s]*",
-        r"\bfexi\s+prime\b[:,.\s]*",
+        r"\b(?:hey|yo|hi|okay|ok)[,.\s-]+prim(?:e)?\b[:,.!?\s]*",
+        r"\b(?:fexzy|fexi|fexy|pexzy|flexi)[,.\s-]+prim(?:e)?\b[:,.!?\s]*",
     ]
     if ALLOW_STANDALONE_FEXZY:
-        patterns.append(r"\bfexzy\b[:,.\s]*")
+        patterns.append(r"\b(?:fexzy|fexi|fexy)\b[:,.!?\s]*")
 
     for pat in patterns:
         match = re.search(pat, transcript, flags=re.IGNORECASE)
@@ -407,6 +421,7 @@ class FexzyPrimeDesktop:
     def trigger_kill_switch(self):
         print("\n[KILL SWITCH] Ctrl+Shift+K pressed — silencing Prime immediately.")
         self.stop_speaking.set()
+        self.is_speaking = False
         self.active_until = 0.0
         while not self.command_queue.empty():
             try:
@@ -459,7 +474,7 @@ class FexzyPrimeDesktop:
                 continue
 
             if cmd == "__WAKE_ACK__":
-                print("[Prime] Listening...")
+                print("[Prime] Awake and listening...")
                 self.speak_safely("Yeah Fexzy, I'm listening.")
                 self.active_until = time.time() + CONVERSATION_WINDOW_SEC
                 continue
@@ -469,6 +484,7 @@ class FexzyPrimeDesktop:
             self.is_speaking = True
 
             sentence_buf = ""
+            logged_thinking = False
             try:
                 for event_name, data in self.sb.stream_chat(
                     cmd, self.conversation_id, self.active_mode
@@ -481,21 +497,39 @@ class FexzyPrimeDesktop:
                             self.conversation_id = data["conversation_id"]
                         if data.get("mode"):
                             self.active_mode = data["mode"]
-                        failover_tag = " [FAILOVER]" if data.get("failover_used") else ""
+                        flags = []
+                        if data.get("model_changed"):
+                            flags.append("SWITCHED")
+                        if data.get("failover_used"):
+                            flags.append("FAILOVER")
+                        tag = f" [{' | '.join(flags)}]" if flags else ""
                         print(
                             f"[Brain] Mode: {self.active_mode.upper()} | "
-                            f"Model: {data.get('model_used', 'auto')}{failover_tag}"
+                            f"Model: {data.get('model_used', 'auto')}{tag}"
                         )
                     elif event_name == "thinking":
-                        continue
+                        if not logged_thinking:
+                            print("[Brain] Thinking deeply...")
+                            logged_thinking = True
+                    elif event_name == "ui_command":
+                        print(f"[UI] Stage updated: {data}")
+                    elif event_name == "illustration":
+                        title = data.get("title", "Diagram")
+                        print(f"[Visual] Rendered illustration on screen: {title}")
                     elif event_name == "delta" and data.get("text"):
                         chunk = data["text"]
                         sentence_buf += chunk
                         print(chunk, end="", flush=True)
 
-                        if re.search(r"[.!?]\s+$", sentence_buf) and len(sentence_buf) >= 45:
+                        if (
+                            (re.search(r"[.!?]\s+$", sentence_buf) or "\n" in sentence_buf)
+                            and len(sentence_buf.strip()) >= 40
+                        ):
                             self.voice.speak(sentence_buf, self.stop_speaking)
                             sentence_buf = ""
+                    elif event_name == "done":
+                        if data.get("mode"):
+                            self.active_mode = data["mode"]
                     elif event_name == "error":
                         print(f"\n[Prime Error] {data.get('message')}")
                         self.voice.speak("I hit an error reaching the cloud brain.", self.stop_speaking)
@@ -532,7 +566,7 @@ class FexzyPrimeDesktop:
         print("\n====================================================")
         print("  FEXZY PRIME IS LIVE ON WINDOWS 11")
         print(f"  Wake words : {wake_list}")
-        print("  Brain      : Auto Mode + Adaptive Thinking + Claude/Gemini Failover")
+        print("  Brain      : Auto Mode + Adaptive Thinking + Claude 5.5 / Gemini 4 Failover")
         print("  Kill switch: Ctrl + Shift + K (stops Prime speaking)")
         print("  Quit       : Ctrl + C")
         print("====================================================\n")

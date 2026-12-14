@@ -1,21 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  FaMicrophone,
-  FaMicrophoneSlash,
-  FaKeyboard,
-  FaPaperPlane,
-  FaStop,
-  FaBolt,
-  FaChevronDown,
-  FaCheck,
-  FaLightbulb,
-  FaMicrochip,
-  FaTriangleExclamation,
-  FaCircleExclamation,
-  FaXmark,
-  FaCommentDots,
-} from 'react-icons/fa6';
 import { supabase } from '../lib/supabase';
 import { streamPrimeChat } from '../lib/primeApi';
 import { TextSkeleton } from './ui/Skeleton';
@@ -45,7 +29,7 @@ const MODEL_OPTIONS: { id: ModelTier; label: string; desc: string }[] = [
   { id: 'auto', label: 'Auto', desc: 'Smart mode routing + Claude ↔ Gemini failover' },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: 'Build, marketing & reasoning' },
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: 'Deep architecture & self-improve' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', desc: 'Ultra-fast everyday chat' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', desc: 'Fast everyday conversation' },
   { id: 'gemini-4-neon', label: 'Gemini 4 Neon', desc: 'Deep study & hard problem solving' },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', desc: 'Fast study & rapid thinking' },
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Maximum Gemini reasoning tier' },
@@ -60,6 +44,22 @@ function formatModelName(modelId?: string | null): string {
   if (modelId.includes('neon')) return 'Gemini 4 Neon';
   if (modelId.includes('hydrogen')) return 'Gemini 4 Hydrogen';
   return modelId;
+}
+
+function matchWakePhrase(raw: string): { matched: boolean; command: string } {
+  const patterns = [
+    /\b(?:hey|yo|hi|okay|ok)[,.\s]+prime\b[:,.\s]*/i,
+    /\b(?:fexzy|fexi|fexy|pexzy)[,.\s]+prime\b[:,.\s]*/i,
+    /\bfexzy\b[:,.\s]*/i,
+  ];
+  for (const pat of patterns) {
+    const m = raw.match(pat);
+    if (m && typeof m.index === 'number') {
+      const remainder = raw.slice(m.index + m[0].length).trim();
+      return { matched: true, command: remainder };
+    }
+  }
+  return { matched: false, command: '' };
 }
 
 interface Props {
@@ -107,14 +107,21 @@ export function ChatView({
   const [activeIllustration, setActiveIllustration] = useState<PrimeIllustration | null>(null);
 
   const [listening, setListening] = useState(false);
+  const [wakeStandby, setWakeStandby] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const modelMenuRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const wakeRecRef = useRef<any>(null);
+  const wakeStandbyRef = useRef(false);
+
+  useEffect(() => {
+    wakeStandbyRef.current = wakeStandby;
+  }, [wakeStandby]);
 
   const avatarState: AvatarState = listening
     ? 'listening'
@@ -130,32 +137,103 @@ export function ChatView({
 
   useEffect(() => {
     if (textBarOpen) {
-      setTimeout(() => inputRef.current?.focus(), 80);
+      setTimeout(() => inputRef.current?.focus(), 70);
     }
   }, [textBarOpen]);
 
   useEffect(() => {
-    const closeOnOutside = (e: MouseEvent) => {
-      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
-        setModelMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', closeOnOutside);
-    return () => document.removeEventListener('mousedown', closeOnOutside);
-  }, []);
-
-  useEffect(() => {
     return () => {
       abortRef.current?.abort();
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // ignore
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        wakeRecRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  // Passive "Hey Prime" wake-word listener when wakeStandby is enabled
+  useEffect(() => {
+    if (!wakeStandby || listening || sending) {
+      try {
+        wakeRecRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    const SpeechRec =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    let stopped = false;
+    const rec = new SpeechRec();
+    rec.lang = 'en-NG';
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (event: any) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = (event.results[i][0]?.transcript || '').trim();
+        if (!transcript) continue;
+        const { matched, command } = matchWakePhrase(transcript);
+        if (matched) {
+          stopped = true;
+          try {
+            rec.stop();
+          } catch {
+            // ignore
+          }
+          onPulseTrigger();
+          if (command && event.results[i].isFinal) {
+            sendMessageText(command, true);
+          } else {
+            startDirectListening();
+          }
+          break;
         }
       }
     };
-  }, []);
+
+    rec.onend = () => {
+      if (!stopped && wakeStandbyRef.current && !listening && !sending) {
+        setTimeout(() => {
+          if (wakeStandbyRef.current) {
+            try {
+              rec.start();
+            } catch {
+              // ignore
+            }
+          }
+        }, 300);
+      }
+    };
+
+    wakeRecRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      stopped = true;
+      try {
+        rec.stop();
+      } catch {
+        // ignore
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wakeStandby, listening, sending]);
 
   useEffect(() => {
     if (!activeConvId) {
@@ -199,13 +277,7 @@ export function ChatView({
     setIsResponding(false);
   };
 
-  const toggleMic = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-
+  const startDirectListening = () => {
     const SpeechRec =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -213,6 +285,12 @@ export function ChatView({
     if (!SpeechRec) {
       setError('Voice capture is unavailable in this browser. Try Chrome or Edge.');
       return;
+    }
+
+    try {
+      wakeRecRef.current?.stop();
+    } catch {
+      // ignore
     }
 
     onPulseTrigger();
@@ -244,13 +322,23 @@ export function ChatView({
       setLiveTranscript('');
       const spoken = finalSpoken.trim();
       if (spoken) {
-        sendMessageText(spoken, true);
+        const cleaned = matchWakePhrase(spoken);
+        sendMessageText(cleaned.matched && cleaned.command ? cleaned.command : spoken, true);
       }
     };
 
     recognitionRef.current = rec;
     setListening(true);
     rec.start();
+  };
+
+  const toggleMic = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    startDirectListening();
   };
 
   const sendMessageText = async (rawText: string, fromVoice = false) => {
@@ -330,9 +418,9 @@ export function ChatView({
           onActiveModelChange(tier === 'auto' ? `Auto · ${friendly}` : friendly);
 
           if (meta.failover_used) {
-            setSystemNotice(`Primary model unresponsive — failed over to ${friendly}.`);
+            setSystemNotice(`Switched to ${friendly} automatically.`);
           } else if (meta.mode_changed && meta.mode) {
-            setSystemNotice(`Switched to ${MODE_LABELS[meta.mode]} mode (${friendly}).`);
+            setSystemNotice(`Switched to ${MODE_LABELS[meta.mode]} mode.`);
           }
 
           setMessages((prev) =>
@@ -400,10 +488,16 @@ export function ChatView({
   };
 
   const currentTierLabel = MODEL_OPTIONS.find((opt) => opt.id === tier)?.label ?? 'Auto';
+  const statusEngineLabel =
+    tier === 'auto'
+      ? activeEngineName && activeEngineName !== 'Auto'
+        ? `Auto (${activeEngineName})`
+        : 'Auto'
+      : currentTierLabel;
 
   return (
     <div className="relative h-full w-full flex flex-col items-center overflow-hidden px-4">
-      {/* LIVE CHARACTER STAGE (Always Alive & Centerpiece) */}
+      {/* LIVE CHARACTER STAGE */}
       <div
         className={`flex flex-col items-center justify-center transition-all duration-500 ${
           messages.length > 0 && showTranscript ? 'pt-1 pb-2' : 'flex-1 pb-24'
@@ -413,7 +507,7 @@ export function ChatView({
           state={avatarState}
           size={messages.length > 0 && showTranscript ? 'lg' : 'stage'}
           darkSurface={isDark}
-          activeEngine={tier === 'auto' ? `Auto · ${activeEngineName}` : currentTierLabel}
+          activeEngine={statusEngineLabel}
           modeLabel={MODE_LABELS[mode]}
         />
 
@@ -421,8 +515,8 @@ export function ChatView({
           <motion.p
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`mt-2.5 max-w-md text-center text-xs font-medium px-3 py-1 rounded-full backdrop-blur-md ${
-              isDark ? 'bg-white/10 text-cyan-200' : 'bg-white/80 text-[#1e64c8]'
+            className={`mt-2.5 max-w-md text-center text-xs font-medium px-3.5 py-1 rounded-full backdrop-blur-md ${
+              isDark ? 'bg-white/10 text-blue-200' : 'bg-white/80 text-blue-700'
             }`}
           >
             “{liveTranscript}”
@@ -430,7 +524,7 @@ export function ChatView({
         )}
       </div>
 
-      {/* LIVE ILLUSTRATION BOARD (Floating & Draggable when Prime draws) */}
+      {/* LIVE ILLUSTRATION BOARD */}
       <AnimatePresence>
         {activeIllustration && (
           <div className="z-30 w-full flex justify-center mb-2">
@@ -453,17 +547,16 @@ export function ChatView({
             exit={{ opacity: 0, y: -6 }}
             className={`mb-2 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${
               isDark
-                ? 'border-amber-400/30 bg-amber-500/15 text-amber-200'
-                : 'border-amber-300 bg-amber-50/90 text-amber-900'
+                ? 'border-blue-400/25 bg-blue-950/50 text-blue-200'
+                : 'border-blue-300 bg-blue-50/90 text-blue-900'
             }`}
           >
-            <FaTriangleExclamation className="h-3 w-3 shrink-0" />
             <span>{systemNotice}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Translucent Conversation Stream (only when messages exist & visible) */}
+      {/* Conversation Stream */}
       {showTranscript && (msgsLoading || messages.length > 0) && (
         <div
           ref={scrollRef}
@@ -471,7 +564,7 @@ export function ChatView({
         >
           {msgsLoading ? (
             <div className="space-y-3 py-4">
-              <div className="max-w-xs ml-auto rounded-2xl bg-sky-500/15 px-3.5 py-2.5">
+              <div className="max-w-xs ml-auto rounded-2xl bg-blue-500/15 px-3.5 py-2.5">
                 <TextSkeleton width="w-40" />
               </div>
               <div className="max-w-sm rounded-2xl bg-white/10 px-3.5 py-2.5">
@@ -492,10 +585,10 @@ export function ChatView({
                     className="flex justify-end"
                   >
                     <div
-                      className={`max-w-[82%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap shadow-md ${
+                      className={`max-w-[82%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                         isDark
-                          ? 'bg-gradient-to-br from-cyan-500/85 to-indigo-600/90 text-white border border-cyan-300/25'
-                          : 'bg-gradient-to-br from-[#1e64c8] to-[#0c2754] text-white'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-[#0c2754] text-white'
                       }`}
                     >
                       {msg.content}
@@ -517,8 +610,8 @@ export function ChatView({
                     <div
                       className={`rounded-xl border backdrop-blur-xl overflow-hidden ${
                         isDark
-                          ? 'border-indigo-400/25 bg-slate-950/65'
-                          : 'border-[#1e64c8]/15 bg-white/80'
+                          ? 'border-blue-400/20 bg-[#050c20]/75'
+                          : 'border-blue-600/15 bg-white/80'
                       }`}
                     >
                       <button
@@ -527,29 +620,24 @@ export function ChatView({
                           setExpandedThinking((p) => ({ ...p, [msg.id]: !p[msg.id] }))
                         }
                         className={`w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-medium ${
-                          isDark ? 'text-indigo-300' : 'text-[#1e64c8]'
+                          isDark ? 'text-blue-300' : 'text-blue-700'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-1.5">
-                          <FaLightbulb className="h-3 w-3" />
-                          <span>
-                            {isLatestAssistant && !msg.content && sending
-                              ? 'Thinking deeply...'
-                              : 'View reasoning'}
-                          </span>
+                        <span>
+                          {isLatestAssistant && !msg.content && sending
+                            ? 'Thinking...'
+                            : 'Reasoning'}
                         </span>
-                        <FaChevronDown
-                          className={`h-2.5 w-2.5 transition-transform ${
-                            showThought ? 'rotate-180' : ''
-                          }`}
-                        />
+                        <span className="text-[10px] opacity-70">
+                          {showThought ? 'Hide' : 'Show'}
+                        </span>
                       </button>
                       {showThought && (
                         <div
                           className={`border-t px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap ${
                             isDark
                               ? 'border-white/10 text-slate-300'
-                              : 'border-[#1e64c8]/10 text-[#0c2754]/75'
+                              : 'border-blue-600/10 text-slate-700'
                           }`}
                         >
                           {msg.thinking}
@@ -559,44 +647,43 @@ export function ChatView({
                   )}
 
                   <div
-                    className={`rounded-2xl rounded-tl-md border px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap backdrop-blur-2xl shadow-md ${
+                    className={`rounded-2xl rounded-tl-md border px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap backdrop-blur-xl ${
                       isDark
-                        ? 'border-white/10 bg-slate-950/65 text-slate-100'
-                        : 'border-[#1e64c8]/15 bg-white/85 text-[#0c2754]'
+                        ? 'border-white/10 bg-[#050c20]/75 text-slate-100'
+                        : 'border-blue-600/15 bg-white/85 text-slate-900'
                     }`}
                   >
                     {msg.content ? (
                       msg.content
                     ) : (
-                      <span className="inline-flex items-center gap-2 text-[11px] font-medium text-cyan-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                        <span>{msg.thinking ? 'Synthesizing...' : 'Thinking...'}</span>
+                      <span className="inline-flex items-center gap-2 text-[11px] font-medium text-blue-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse" />
+                        <span>{msg.thinking ? 'Responding...' : 'Thinking...'}</span>
                       </span>
                     )}
 
                     {msg.model_used && (
                       <div
-                        className={`mt-2 pt-1.5 border-t flex flex-wrap items-center gap-2 text-[10px] ${
+                        className={`mt-2 pt-1.5 border-t flex flex-wrap items-center gap-2 font-mono-tech text-[10px] ${
                           isDark
                             ? 'border-white/10 text-slate-400'
-                            : 'border-[#1e64c8]/10 text-[#0c2754]/60'
+                            : 'border-blue-600/10 text-slate-500'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-1 font-semibold text-cyan-400">
-                          <FaMicrochip className="h-2.5 w-2.5" />
+                        <span className="font-medium text-blue-400">
                           {formatModelName(msg.model_used)}
                         </span>
                         {msg.mode_used && (
                           <span
-                            className={`rounded px-1.5 py-0.5 font-medium ${
-                              isDark ? 'bg-white/10 text-sky-200' : 'bg-sky-50 text-[#0c2754]'
+                            className={`rounded px-1.5 py-0.5 ${
+                              isDark ? 'bg-white/10 text-blue-200' : 'bg-blue-50 text-blue-900'
                             }`}
                           >
                             {MODE_LABELS[msg.mode_used]}
                           </span>
                         )}
                         {msg.failover_used && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-medium text-amber-300">
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">
                             Failover
                           </span>
                         )}
@@ -613,29 +700,108 @@ export function ChatView({
       {/* Error Toast */}
       {error && (
         <div className="fixed bottom-24 z-40 px-4 w-full max-w-md">
-          <div className="flex items-start gap-2 rounded-xl bg-rose-950/90 border border-rose-500/40 px-3 py-2 text-[11px] text-rose-100 backdrop-blur-xl">
-            <FaCircleExclamation className="h-3.5 w-3.5 shrink-0 mt-0.5 text-rose-400" />
-            <span>{error}</span>
+          <div className="rounded-xl bg-rose-950/90 border border-rose-500/35 px-3.5 py-2 text-[11px] text-rose-100 backdrop-blur-xl">
+            {error}
           </div>
         </div>
       )}
 
-      {/* EXPANDABLE NEON TEXT COMMAND BAR (Only opens when Text button is tapped) */}
+      {/* RESPONSIVE MODEL PICKER SHEET (Works cleanly on every mobile & desktop screen) */}
+      <AnimatePresence>
+        {modelMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setModelMenuOpen(false)}
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.97 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className={`fixed inset-x-4 bottom-24 z-50 mx-auto w-auto max-w-sm rounded-2xl border p-2 shadow-2xl backdrop-blur-2xl max-h-[62dvh] overflow-y-auto ${
+                isDark
+                  ? 'border-blue-400/20 bg-[#050b1f]/95 text-white'
+                  : 'border-blue-600/15 bg-white/95 text-slate-900'
+              }`}
+            >
+              <div className="px-2.5 py-1.5 flex items-center justify-between">
+                <span className="font-mono-tech text-[10px] uppercase tracking-wider opacity-55">
+                  Select Intelligence
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setModelMenuOpen(false)}
+                  className="text-xs opacity-60 hover:opacity-100 px-1.5"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="space-y-1">
+                {MODEL_OPTIONS.map((opt) => {
+                  const selected = opt.id === tier;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setTier(opt.id);
+                        onActiveModelChange(opt.label);
+                        setModelMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
+                        selected
+                          ? 'bg-blue-600 text-white'
+                          : isDark
+                          ? 'hover:bg-white/[0.06] text-slate-100'
+                          : 'hover:bg-blue-50 text-slate-900'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold">{opt.label}</div>
+                        <div
+                          className={`text-[10.5px] truncate ${
+                            selected
+                              ? 'text-blue-100'
+                              : isDark
+                              ? 'text-slate-400'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {opt.desc}
+                        </div>
+                      </div>
+                      {selected && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* EXPANDABLE TEXT COMMAND BAR */}
       <AnimatePresence>
         {textBarOpen && (
           <motion.form
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 16, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onSubmit={(e) => {
               e.preventDefault();
               sendMessageText(input, false);
             }}
-            className={`fixed bottom-20 z-40 w-[calc(100%-2rem)] max-w-xl flex items-center gap-2 rounded-2xl border p-2 backdrop-blur-2xl shadow-2xl ${
+            className={`fixed bottom-20 z-40 w-[calc(100%-2rem)] max-w-xl flex items-center gap-2 rounded-2xl border px-3 py-2 backdrop-blur-2xl shadow-xl ${
               isDark
-                ? 'border-cyan-400/40 bg-slate-950/88 shadow-[0_0_35px_rgba(56,189,248,0.22)]'
-                : 'border-[#1e64c8]/30 bg-white/95 shadow-[0_12px_36px_rgba(12,39,84,0.16)]'
+                ? 'border-blue-400/25 bg-[#050b1f]/92'
+                : 'border-blue-600/20 bg-white/95'
             }`}
           >
             <textarea
@@ -650,174 +816,151 @@ export function ChatView({
                 }
                 if (e.key === 'Escape') setTextBarOpen(false);
               }}
-              placeholder="Command Fexzy Prime (e.g. 'change background to emerald', 'illustrate a funnel')..."
-              className={`min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-xs focus:outline-none max-h-28 ${
-                isDark ? 'text-white placeholder:text-slate-400' : 'text-[#0c2754] placeholder:text-slate-400'
+              placeholder="Message Fexzy Prime..."
+              className={`min-w-0 flex-1 resize-none bg-transparent py-1 text-xs focus:outline-none max-h-28 ${
+                isDark
+                  ? 'text-white placeholder:text-slate-400'
+                  : 'text-slate-900 placeholder:text-slate-400'
               }`}
             />
 
             <button
               type="button"
               onClick={() => setTextBarOpen(false)}
-              className={`h-8 w-8 shrink-0 rounded-xl flex items-center justify-center ${
+              className={`h-7 w-7 shrink-0 rounded-lg flex items-center justify-center text-sm ${
                 isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-500 hover:bg-slate-100'
               }`}
             >
-              <FaXmark className="h-3.5 w-3.5" />
+              ×
             </button>
 
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="h-8 w-8 shrink-0 rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-indigo-600 text-white flex items-center justify-center hover:opacity-95 disabled:opacity-35 shadow-md"
+              className="h-7 px-3 shrink-0 rounded-lg bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-500 disabled:opacity-35 transition-colors"
             >
-              <FaPaperPlane className="h-3 w-3" />
+              Send
             </button>
           </motion.form>
         )}
       </AnimatePresence>
 
-      {/* DRAGGABLE FLOATING HUD CONTROLS (Mic, Text Trigger, Model Auto, Transcript Toggle) */}
-      <div className="fixed bottom-5 inset-x-0 z-30 flex items-center justify-center gap-3 pointer-events-none px-4">
-        {/* Draggable Text Button */}
+      {/* MINIMAL DRAGGABLE FLOATING CONTROLS (Clean, Modern, Zero Glows, Zero Zap Icon) */}
+      <div className="fixed bottom-5 inset-x-0 z-30 flex items-center justify-center gap-2.5 pointer-events-none px-4">
+        {/* Draggable Type Button */}
         <DraggableOrb storageKey="text_btn" constraintsRef={stageRef} className="pointer-events-auto">
           <button
             type="button"
             onClick={() => setTextBarOpen((v) => !v)}
-            title="Open text command bar"
-            className={`h-11 w-11 rounded-full border flex items-center justify-center backdrop-blur-2xl transition-all shadow-lg ${
+            className={`h-10 px-3.5 rounded-full border text-xs font-medium backdrop-blur-xl transition-colors ${
               textBarOpen
-                ? 'border-cyan-400 bg-cyan-500 text-white shadow-[0_0_24px_rgba(34,211,238,0.5)]'
+                ? 'border-blue-500 bg-blue-600 text-white'
                 : isDark
-                ? 'border-white/15 bg-slate-950/75 text-sky-200 hover:border-cyan-400/50'
-                : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754] hover:bg-white'
+                ? 'border-white/15 bg-[#050b1f]/80 text-slate-200 hover:border-blue-400/40'
+                : 'border-slate-900/15 bg-white/85 text-slate-800 hover:bg-white'
             }`}
           >
-            <FaKeyboard className="h-4 w-4" />
+            Type
           </button>
         </DraggableOrb>
 
-        {/* Draggable Center Mic / Stop Orb */}
+        {/* Simple Minimal Mic Circle (No Glows) */}
         <DraggableOrb storageKey="mic_orb" constraintsRef={stageRef} className="pointer-events-auto">
           {sending ? (
             <button
               type="button"
               onClick={stopGeneration}
-              title="Stop Prime"
-              className="h-14 w-14 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shadow-[0_0_32px_rgba(244,63,94,0.55)] ring-2 ring-rose-300/40"
+              aria-label="Stop"
+              className="h-12 w-12 rounded-full bg-rose-600 text-white flex items-center justify-center transition-colors hover:bg-rose-500"
             >
-              <FaStop className="h-5 w-5" />
+              <span className="h-3.5 w-3.5 rounded-xs bg-white block" />
             </button>
           ) : (
             <button
               type="button"
               onClick={toggleMic}
-              title={listening ? 'Stop listening' : 'Speak to Prime'}
-              className={`h-14 w-14 rounded-full flex items-center justify-center transition-all ring-2 ${
+              aria-label={listening ? 'Stop listening' : 'Speak'}
+              className={`h-12 w-12 rounded-full border flex items-center justify-center transition-colors ${
                 listening
-                  ? 'bg-gradient-to-br from-cyan-400 to-sky-500 text-white ring-cyan-200/70 shadow-[0_0_38px_rgba(34,211,238,0.75)] animate-pulse'
-                  : 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-600 text-white ring-sky-300/40 shadow-[0_0_30px_rgba(56,189,248,0.45)] hover:scale-105'
+                  ? 'border-rose-500 bg-rose-600 text-white'
+                  : isDark
+                  ? 'border-white/15 bg-white text-[#01030a] hover:bg-slate-200'
+                  : 'border-slate-900/15 bg-[#01030a] text-white hover:bg-slate-800'
               }`}
             >
-              {listening ? (
-                <FaMicrophoneSlash className="h-5 w-5" />
-              ) : (
-                <FaMicrophone className="h-5 w-5" />
-              )}
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0" />
+                <line x1="12" y1="18" x2="12" y2="21" />
+              </svg>
             </button>
           )}
         </DraggableOrb>
 
-        {/* Draggable Model Selector Pill (Auto Default) */}
+        {/* Draggable Model Selector Pill (No Zap Icon) */}
         <DraggableOrb storageKey="model_pill" constraintsRef={stageRef} className="pointer-events-auto">
-          <div className="relative" ref={modelMenuRef}>
-            <button
-              type="button"
-              onClick={() => setModelMenuOpen((v) => !v)}
-              className={`h-11 inline-flex items-center gap-1.5 rounded-full border px-3.5 text-[11.5px] font-semibold backdrop-blur-2xl shadow-lg transition-all ${
-                isDark
-                  ? 'border-white/15 bg-slate-950/75 text-sky-100 hover:border-cyan-400/50'
-                  : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754] hover:bg-white'
-              }`}
-            >
-              <FaBolt className="h-3 w-3 text-cyan-400" />
-              <span className="max-w-[90px] truncate">{currentTierLabel}</span>
-              <FaChevronDown className="h-2.5 w-2.5 opacity-60" />
-            </button>
-
-            <AnimatePresence>
-              {modelMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                  className={`absolute right-0 bottom-13 z-50 w-64 rounded-2xl border p-1.5 shadow-2xl backdrop-blur-2xl ${
-                    isDark
-                      ? 'border-white/15 bg-slate-950/95 text-white'
-                      : 'border-[#1e64c8]/20 bg-white/95 text-[#0c2754]'
-                  }`}
-                >
-                  {MODEL_OPTIONS.map((opt) => {
-                    const selected = opt.id === tier;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setTier(opt.id);
-                          onActiveModelChange(opt.label);
-                          setModelMenuOpen(false);
-                        }}
-                        className={`w-full flex items-start justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                          selected
-                            ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white'
-                            : isDark
-                            ? 'hover:bg-white/10 text-slate-100'
-                            : 'hover:bg-sky-50 text-[#0c2754]'
-                        }`}
-                      >
-                        <div>
-                          <div className="text-[11.5px] font-semibold">{opt.label}</div>
-                          <div
-                            className={`text-[10px] ${
-                              selected
-                                ? 'text-sky-100'
-                                : isDark
-                                ? 'text-slate-400'
-                                : 'text-neutral-500'
-                            }`}
-                          >
-                            {opt.desc}
-                          </div>
-                        </div>
-                        {selected && <FaCheck className="h-3 w-3 mt-0.5 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <button
+            type="button"
+            onClick={() => setModelMenuOpen((v) => !v)}
+            className={`h-10 inline-flex items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-xl transition-colors ${
+              isDark
+                ? 'border-white/15 bg-[#050b1f]/80 text-slate-200 hover:border-blue-400/40'
+                : 'border-slate-900/15 bg-white/85 text-slate-800 hover:bg-white'
+            }`}
+          >
+            <span className="max-w-[110px] truncate">{currentTierLabel}</span>
+            <span className="text-[10px] opacity-60">▾</span>
+          </button>
         </DraggableOrb>
 
-        {/* Draggable Transcript Visibility Toggle (when messages exist) */}
+        {/* Draggable "Hey Prime" Hands-Free Wake Pill */}
+        <DraggableOrb storageKey="wake_pill" constraintsRef={stageRef} className="pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setWakeStandby((v) => !v)}
+            title="Toggle hands-free 'Hey Prime' wake listener"
+            className={`h-10 inline-flex items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium backdrop-blur-xl transition-colors ${
+              wakeStandby
+                ? 'border-blue-400/50 bg-blue-600/25 text-blue-200'
+                : isDark
+                ? 'border-white/15 bg-[#050b1f]/80 text-slate-400 hover:text-slate-200'
+                : 'border-slate-900/15 bg-white/85 text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                wakeStandby ? 'bg-blue-400 animate-pulse' : 'bg-slate-500'
+              }`}
+            />
+            <span>{wakeStandby ? 'Hey Prime ON' : 'Wake'}</span>
+          </button>
+        </DraggableOrb>
+
+        {/* Draggable Messages Toggle (when messages exist) */}
         {messages.length > 0 && (
           <DraggableOrb storageKey="chat_toggle" constraintsRef={stageRef} className="pointer-events-auto">
             <button
               type="button"
               onClick={() => setShowTranscript((v) => !v)}
-              title={showTranscript ? 'Focus on Prime character' : 'Show messages'}
-              className={`h-11 w-11 rounded-full border flex items-center justify-center backdrop-blur-2xl shadow-lg transition-all ${
+              className={`h-10 px-3 rounded-full border text-[11px] font-medium backdrop-blur-xl transition-colors ${
                 showTranscript
                   ? isDark
-                    ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-300'
-                    : 'border-[#1e64c8]/40 bg-sky-100 text-[#1e64c8]'
+                    ? 'border-blue-400/40 bg-blue-600/20 text-blue-200'
+                    : 'border-blue-600/30 bg-blue-50 text-blue-800'
                   : isDark
-                  ? 'border-white/15 bg-slate-950/75 text-slate-300'
-                  : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754]'
+                  ? 'border-white/15 bg-[#050b1f]/80 text-slate-300'
+                  : 'border-slate-900/15 bg-white/85 text-slate-700'
               }`}
             >
-              <FaCommentDots className="h-4 w-4" />
+              {showTranscript ? 'Hide' : 'Chat'}
             </button>
           </DraggableOrb>
         )}
