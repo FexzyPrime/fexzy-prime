@@ -2,11 +2,263 @@
 @tailwind components;
 @tailwind utilities;
 
+@property --prime-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
 @layer base {
   html,
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-    background-color: #f5f5f7;
-    color: #1d1d1f;
+  body,
+  #root {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+    background-color: #03060f;
+    color: #f8fafc;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.38);
+  }
+}
+
+/* Gemini-style rotating conic light */
+@keyframes prime-spin-angle {
+  to {
+    --prime-angle: 360deg;
+  }
+}
+
+/* Smooth GPU radial light drift (zero blur filter overhead) */
+@keyframes prime-nebula-1 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3.5%, 2.5%, 0) scale(1.07);
+  }
+}
+
+@keyframes prime-nebula-2 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-3.5%, -2.5%, 0) scale(1.06);
+  }
+}
+
+@keyframes prime-horizon-wave {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleX(0.96);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scaleX(1.06);
+    opacity: 1;
+  }
+}
+
+/* Message-send Gemini edge light surge */
+@keyframes prime-edge-surge {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.992);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.022);
+  }
+}
+
+/* Outer voice ripple ring */
+@keyframes prime-sonar-ring {
+  0% {
+    transform: scale(0.98);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+/* === ARTICULATED LIVING CHARACTER MOTION === */
+
+@keyframes prime-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+/* Chest & ribcage breathing */
+@keyframes prime-chest-idle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleY(1) scaleX(1);
+  }
+  48% {
+    transform: translate3d(0, -2px, 0) scaleY(1.036) scaleX(1.018);
+  }
+}
+
+@keyframes prime-chest-talk {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scaleY(1);
+  }
+  25% {
+    transform: translate3d(0, -2.8px, 0) rotate(-1.5deg) scaleY(1.045);
+  }
+  65% {
+    transform: translate3d(0, -1.2px, 0) rotate(1.5deg) scaleY(1.022);
+  }
+}
+
+/* Independent shoulder / arm articulation */
+@keyframes prime-arm-left {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-0.6px, -2.4px, 0) rotate(-2.2deg);
+  }
+}
+
+@keyframes prime-arm-right {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0.6px, -2.4px, 0) rotate(2.2deg);
+  }
+}
+
+@keyframes prime-arm-talk-left {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  30% {
+    transform: translate3d(-1px, -3.5px, 0) rotate(-4deg);
+  }
+  70% {
+    transform: translate3d(0.4px, -1px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes prime-arm-talk-right {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  35% {
+    transform: translate3d(1px, -3.5px, 0) rotate(4deg);
+  }
+  75% {
+    transform: translate3d(-0.4px, -1px, 0) rotate(-1.5deg);
+  }
+}
+
+/* Hoodie drawstrings pendulum inertia */
+@keyframes prime-string-sway {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(2.2deg);
+  }
+  70% {
+    transform: rotate(-2.2deg);
+  }
+}
+
+/* Head posture & conversational cadence */
+@keyframes prime-head-idle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  35% {
+    transform: translate3d(0, -1.6px, 0) rotate(1.4deg);
+  }
+  72% {
+    transform: translate3d(0, -0.6px, 0) rotate(-1.3deg);
+  }
+}
+
+@keyframes prime-head-listen {
+  0%, 100% {
+    transform: translate3d(0, -1.5px, 0) rotate(2.8deg);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) rotate(4.5deg);
+  }
+}
+
+@keyframes prime-head-think {
+  0%, 100% {
+    transform: translate3d(0, -1.2px, 0) rotate(-3.6deg);
+  }
+  50% {
+    transform: translate3d(0, -3.2px, 0) rotate(2.2deg);
+  }
+}
+
+@keyframes prime-head-talk {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  22% {
+    transform: translate3d(0, -3px, 0) rotate(-2.4deg);
+  }
+  52% {
+    transform: translate3d(0, -1px, 0) rotate(2.5deg);
+  }
+  80% {
+    transform: translate3d(0, -2.2px, 0) rotate(-1.1deg);
+  }
+}
+
+.prime-avatar-rim {
+  background: conic-gradient(
+    from var(--prime-angle),
+    #2563eb,
+    #38bdf8,
+    #818cf8,
+    #1d4ed8,
+    #2563eb
+  );
+  animation: prime-spin-angle 6s linear infinite;
+  will-change: transform;
+}
+
+.prime-avatar-rim-active {
+  background: conic-gradient(
+    from var(--prime-angle),
+    #38bdf8,
+    #a855f7,
+    #22d3ee,
+    #6366f1,
+    #38bdf8
+  );
+  animation: prime-spin-angle 2.1s linear infinite;
+  will-change: transform;
 }

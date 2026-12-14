@@ -158,13 +158,13 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#040711] flex items-center justify-center">
+      <div className="min-h-dvh w-full bg-[#050814] flex items-center justify-center">
         <PrimeAvatar state="thinking" size="md" darkSurface showStatusPill={false} />
       </div>
     );
   }
 
-  // Public visitors on prime.fexzy.me see ONLY the clean neon landing presence
+  // Public visitors on prime.fexzy.me see only the animated neon landing page
   if (!session) {
     return <PublicLanding />;
   }
@@ -182,7 +182,13 @@ export default function App() {
   ];
 
   return (
-    <div ref={stageRef} className="relative h-screen w-screen flex flex-col overflow-hidden">
+    <div
+      ref={stageRef}
+      className={`relative h-dvh w-screen flex flex-col overflow-hidden transition-colors duration-500 ${
+        isDark ? 'bg-[#050814]' : 'bg-[#f3f7ff]'
+      }`}
+    >
+      {/* GPU-Composited Neon Stage Layer (z-0) */}
       <NeonStageBackground
         theme={themeConfig.theme}
         accent={themeConfig.accent}
@@ -190,14 +196,14 @@ export default function App() {
         pulseKey={pulseKey}
       />
 
-      {/* Floating Draggable Drawer Trigger */}
+      {/* Draggable Floating Drawer Trigger (z-30) */}
       <div className="fixed top-4 left-4 z-30">
         <DraggableOrb storageKey="drawer_btn" constraintsRef={stageRef}>
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
-            className={`relative h-10 w-10 rounded-full border backdrop-blur-2xl flex items-center justify-center shadow-lg transition-all ${
+            className={`relative h-10 w-10 rounded-full border backdrop-blur-xl flex items-center justify-center shadow-lg transition-all ${
               isDark
                 ? 'border-white/15 bg-slate-950/75 text-sky-100 hover:border-cyan-400/50'
                 : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754] hover:bg-white'
@@ -213,15 +219,15 @@ export default function App() {
         </DraggableOrb>
       </div>
 
-      {/* Main Spatial Workspace */}
-      <main className="min-h-0 flex-1 overflow-hidden pt-4">
+      {/* Main Spatial Workspace (z-10 above NeonStageBackground) */}
+      <main className="relative z-10 min-h-0 flex-1 overflow-hidden pt-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="h-full"
           >
             {activeTab === 'chat' && (
@@ -272,7 +278,7 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm"
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs"
             />
             <motion.aside
               initial={{ x: '-100%' }}
@@ -302,7 +308,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center ${
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${
                     isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -352,7 +358,7 @@ export default function App() {
                     setActiveMode('general');
                     setDrawerOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 border border-cyan-400/30 px-2 py-1 text-[10.5px] font-medium text-cyan-300 hover:bg-cyan-500/30"
+                  className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 border border-cyan-400/30 px-2 py-1 text-[10.5px] font-medium text-cyan-300 hover:bg-cyan-500/30 transition-colors"
                 >
                   <FaPlus className="h-2.5 w-2.5" />
                   <span>New</span>
