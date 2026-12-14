@@ -2,7 +2,10 @@ import { supabase } from './supabase';
 import type {
   ChatMode,
   ModelTier,
+  PrimeIllustration,
+  PrimeStreamDone,
   PrimeStreamMeta,
+  PrimeThemeConfig,
   WritingChannel,
 } from '../types/prime';
 
@@ -32,15 +35,10 @@ export interface StreamChatParams {
   signal?: AbortSignal;
   onMeta?: (meta: PrimeStreamMeta) => void;
   onThinking?: (chunk: string) => void;
+  onUiCommand?: (cmd: Partial<PrimeThemeConfig>) => void;
+  onIllustration?: (ill: Omit<PrimeIllustration, 'id'>) => void;
   onDelta: (chunk: string) => void;
-  onDone?: (done: {
-    conversation_id: string;
-    message_id?: string;
-    model_used: string;
-    mode?: ChatMode;
-    failover_used?: boolean;
-    cost_usd: number;
-  }) => void;
+  onDone?: (done: PrimeStreamDone) => void;
 }
 
 export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
@@ -53,8 +51,14 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     stream: true,
     voice_mode: Boolean(params.voice_mode),
   };
-  if (params.conversation_id) body.conversation_id = params.conversation_id;
-  if (params.model_tier !== 'auto') body.model_tier = params.model_tier;
+
+  if (params.conversation_id) {
+    body.conversation_id = params.conversation_id;
+  }
+  if (params.model_tier !== 'auto') {
+    body.model = params.model_tier;
+    body.model_tier = params.model_tier;
+  }
 
   const res = await fetch(`${SUPABASE_URL}/functions/v1/prime-chat`, {
     method: 'POST',
@@ -71,7 +75,7 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
     } catch {
       if (res.status === 404) {
         errMsg =
-          'prime-chat Edge Function is not deployed yet. Run "npx supabase functions deploy prime-chat" in Codespaces.';
+          'prime-chat Edge Function is not deployed yet. Run "npx supabase functions deploy prime-chat".';
       }
     }
     throw new Error(errMsg);
@@ -109,30 +113,41 @@ export async function streamPrimeChat(params: StreamChatParams): Promise<void> {
       const rawData = dataLines.join('\n');
       if (rawData === '[DONE]') continue;
 
-      let parsed: Record<string, any>;
+      let parsed: Record<string, unknown>;
       try {
-        parsed = JSON.parse(rawData);
+        parsed = JSON.parse(rawData) as Record<string, unknown>;
       } catch {
         continue;
       }
 
       if (eventName === 'meta' && params.onMeta) {
-        params.onMeta(parsed as PrimeStreamMeta);
-      } else if (eventName === 'thinking' && parsed.text && params.onThinking) {
+        params.onMeta(parsed as unknown as PrimeStreamMeta);
+      } else if (
+        eventName === 'thinking' &&
+        typeof parsed.text === 'string' &&
+        params.onThinking
+      ) {
         params.onThinking(parsed.text);
-      } else if (eventName === 'delta' && parsed.text) {
+      } else if (eventName === 'ui_command' && params.onUiCommand) {
+        params.onUiCommand(parsed as Partial<PrimeThemeConfig>);
+      } else if (
+        eventName === 'illustration' &&
+        typeof parsed.svg === 'string' &&
+        params.onIllustration
+      ) {
+        params.onIllustration({
+          title: typeof parsed.title === 'string' ? parsed.title : 'Live Visual',
+          caption: typeof parsed.caption === 'string' ? parsed.caption : undefined,
+          svg: parsed.svg,
+        });
+      } else if (eventName === 'delta' && typeof parsed.text === 'string') {
         params.onDelta(parsed.text);
       } else if (eventName === 'done' && params.onDone) {
-        params.onDone(parsed as {
-          conversation_id: string;
-          message_id?: string;
-          model_used: string;
-          mode?: ChatMode;
-          failover_used?: boolean;
-          cost_usd: number;
-        });
+        params.onDone(parsed as unknown as PrimeStreamDone);
       } else if (eventName === 'error') {
-        throw new Error(parsed.message ?? 'Prime stream failed.');
+        const errMessage =
+          typeof parsed.message === 'string' ? parsed.message : 'Prime stream failed.';
+        throw new Error(errMessage);
       }
     }
   }

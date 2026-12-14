@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   FaBars,
@@ -8,42 +8,32 @@ import {
   FaShieldHalved,
   FaSliders,
   FaRightFromBracket,
-  FaArrowRight,
-  FaCircleExclamation,
   FaPlus,
   FaTrash,
 } from 'react-icons/fa6';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { TextSkeleton } from './components/ui/Skeleton';
-import { PrimeAvatar } from './components/PrimeAvatar';
+import { NeonStageBackground } from './components/NeonStageBackground';
+import { PublicLanding } from './components/PublicLanding';
+import { PrimeAvatar, type AvatarState } from './components/PrimeAvatar';
+import { DraggableOrb } from './components/DraggableOrb';
 import { ChatView } from './components/ChatView';
 import { MemoryView } from './components/MemoryView';
 import { ApprovalsView } from './components/ApprovalsView';
 import { ControlView } from './components/ControlView';
-import type { ChatMode, Conversation, DeviceStatus } from './types/prime';
+import type {
+  ChatMode,
+  Conversation,
+  DeviceStatus,
+  PrimeThemeConfig,
+} from './types/prime';
 
 type NavTab = 'chat' | 'memory' | 'approvals' | 'control';
-
-const MODE_LABELS: Record<ChatMode, string> = {
-  general: 'General',
-  study: 'Study',
-  coding: 'Building',
-  marketing: 'Marketing',
-  brainstorm: 'Brainstorm',
-  video: 'Video',
-  inbox: 'Inbox',
-  self_improve: 'Self-Improve',
-};
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('chat');
@@ -55,6 +45,37 @@ export default function App() {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<ChatMode>('general');
   const [activeModelLabel, setActiveModelLabel] = useState<string>('Auto');
+
+  // Living Machine Global Visual State (Voice/Command Controlled by Prime)
+  const [themeConfig, setThemeConfig] = useState<PrimeThemeConfig>(() => {
+    try {
+      const saved = localStorage.getItem('prime_theme_config');
+      if (saved) return JSON.parse(saved) as PrimeThemeConfig;
+    } catch {
+      // ignore
+    }
+    return { theme: 'dark', accent: 'aurora' };
+  });
+  const [avatarState, setAvatarState] = useState<AvatarState>('idle');
+  const [pulseKey, setPulseKey] = useState(0);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const isDark = themeConfig.theme === 'dark';
+
+  const applyThemeCommand = (cmd: Partial<PrimeThemeConfig>) => {
+    setThemeConfig((prev) => {
+      const next: PrimeThemeConfig = {
+        theme: cmd.theme === 'light' || cmd.theme === 'dark' ? cmd.theme : prev.theme,
+        accent: cmd.accent || prev.accent,
+      };
+      try {
+        localStorage.setItem('prime_theme_config', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -106,15 +127,11 @@ export default function App() {
 
     const channelSub = supabase
       .channel('prime-realtime-state')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'device_status' },
-        () => refreshSystemStatus()
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'device_status' }, () =>
+        refreshSystemStatus()
       )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'approval_queue' },
-        () => refreshSystemStatus()
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'approval_queue' }, () =>
+        refreshSystemStatus()
       )
       .subscribe();
 
@@ -122,20 +139,6 @@ export default function App() {
       supabase.removeChannel(channelSub);
     };
   }, [session]);
-
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    setSigningIn(true);
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-
-    if (error) setAuthError(error.message);
-    setSigningIn(false);
-  };
 
   const handleSignOut = async () => {
     setDrawerOpen(false);
@@ -155,87 +158,15 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f4f9ff] to-[#dceeff] flex items-center justify-center px-4">
-        <div className="w-full max-w-xs rounded-2xl bg-white/80 backdrop-blur-xl border border-[#1e64c8]/15 p-5 shadow-sm flex items-center gap-3">
-          <PrimeAvatar state="thinking" size="sm" showStatusPill={false} />
-          <div>
-            <p className="text-xs font-semibold text-[#0c2754]">Fexzy Prime</p>
-            <div className="mt-1">
-              <TextSkeleton width="w-28" />
-            </div>
-          </div>
-        </div>
+      <div className="min-h-screen bg-[#040711] flex items-center justify-center">
+        <PrimeAvatar state="thinking" size="md" darkSurface showStatusPill={false} />
       </div>
     );
   }
 
+  // Public visitors on prime.fexzy.me see ONLY the clean neon landing presence
   if (!session) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#e4f2ff] via-[#f5faff] to-[#d6ebff] flex items-center justify-center px-4 py-10">
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-xs rounded-3xl bg-white/85 backdrop-blur-xl border border-[#1e64c8]/15 p-6 shadow-[0_12px_40px_rgba(12,39,84,0.08)]"
-        >
-          <div className="flex flex-col items-center text-center mb-5">
-            <PrimeAvatar state="idle" size="md" showStatusPill={false} />
-            <h1 className="mt-3 text-sm font-semibold tracking-tight text-[#0c2754]">
-              Fexzy Prime
-            </h1>
-            <p className="text-[11px] font-medium text-[#1e64c8]">
-              Private Neural Vault
-            </p>
-          </div>
-
-          <form onSubmit={handleSignIn} className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-medium text-neutral-600 mb-1">
-                Email
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="yo@fexzy.me"
-                className="w-full rounded-xl border border-[#1e64c8]/20 bg-white px-3 py-2 text-xs text-[#0c2754] placeholder:text-neutral-400 focus:border-[#1e64c8] focus:outline-none transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-neutral-600 mb-1">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-[#1e64c8]/20 bg-white px-3 py-2 text-xs text-[#0c2754] placeholder:text-neutral-400 focus:border-[#1e64c8] focus:outline-none transition-colors"
-              />
-            </div>
-
-            {authError && (
-              <div className="flex items-start gap-1.5 rounded-xl bg-red-50 border border-red-200/70 px-2.5 py-2 text-[11px] text-red-700">
-                <FaCircleExclamation className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={signingIn}
-              className="w-full mt-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1e64c8] to-[#0c2754] px-3 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-50 transition-all shadow-sm"
-            >
-              <span>{signingIn ? 'Authenticating...' : 'Wake Fexzy Prime'}</span>
-              <FaArrowRight className="h-3 w-3" />
-            </button>
-          </form>
-        </motion.div>
-      </div>
-    );
+    return <PublicLanding />;
   }
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
@@ -251,80 +182,80 @@ export default function App() {
   ];
 
   return (
-    <div className="h-dvh flex flex-col bg-gradient-to-br from-[#eaf4ff] via-[#f7fbff] to-[#dfeeff] overflow-hidden">
-      {/* Minimal Floating Header */}
-      <header className="shrink-0 z-20 px-4 h-12 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open menu"
-          className="relative h-8 w-8 rounded-xl border border-[#1e64c8]/15 bg-white/80 backdrop-blur-xl text-[#0c2754] flex items-center justify-center shadow-xs hover:bg-white transition-colors"
-        >
-          <FaBars className="h-3.5 w-3.5" />
-          {pendingApprovals > 0 && (
-            <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-amber-400 text-[#0c2754] px-1 text-[9px] font-bold flex items-center justify-center shadow-xs">
-              {pendingApprovals}
-            </span>
-          )}
-        </button>
+    <div ref={stageRef} className="relative h-screen w-screen flex flex-col overflow-hidden">
+      <NeonStageBackground
+        theme={themeConfig.theme}
+        accent={themeConfig.accent}
+        state={avatarState}
+        pulseKey={pulseKey}
+      />
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#1e64c8]/15 bg-white/75 backdrop-blur-xl px-3 py-1 shadow-xs">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              device?.is_online ? 'bg-emerald-500' : 'bg-sky-400'
+      {/* Floating Draggable Drawer Trigger */}
+      <div className="fixed top-4 left-4 z-30">
+        <DraggableOrb storageKey="drawer_btn" constraintsRef={stageRef}>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open menu"
+            className={`relative h-10 w-10 rounded-full border backdrop-blur-2xl flex items-center justify-center shadow-lg transition-all ${
+              isDark
+                ? 'border-white/15 bg-slate-950/75 text-sky-100 hover:border-cyan-400/50'
+                : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754] hover:bg-white'
             }`}
-          />
-          <span className="text-[11px] font-semibold text-[#0c2754]">
-            {activeTab === 'chat'
-              ? MODE_LABELS[activeMode]
-              : navItems.find((n) => n.id === activeTab)?.label}
-          </span>
-          <span className="text-[10px] text-[#1e64c8] font-medium">
-            · {activeTab === 'chat' ? activeModelLabel : device?.is_online ? 'Online' : 'Cloud'}
-          </span>
-        </div>
+          >
+            <FaBars className="h-3.5 w-3.5" />
+            {pendingApprovals > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-amber-400 text-[#0c2754] px-1 text-[9px] font-bold flex items-center justify-center">
+                {pendingApprovals}
+              </span>
+            )}
+          </button>
+        </DraggableOrb>
+      </div>
 
-        <div className="w-8" />
-      </header>
-
-      {/* Main Content */}
-      <main className="min-h-0 flex-1 overflow-hidden">
+      {/* Main Spatial Workspace */}
+      <main className="min-h-0 flex-1 overflow-hidden pt-4">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className="h-full"
           >
             {activeTab === 'chat' && (
               <ChatView
                 activeConvId={activeConvId}
                 mode={activeMode}
+                themeConfig={themeConfig}
+                stageRef={stageRef}
                 onActiveConvChange={(id) => {
                   setActiveConvId(id);
                   loadConversations();
                 }}
                 onModeChange={setActiveMode}
                 onActiveModelChange={setActiveModelLabel}
+                onAvatarStateChange={setAvatarState}
+                onPulseTrigger={() => setPulseKey((k) => k + 1)}
+                onThemeCommand={applyThemeCommand}
               />
             )}
 
             {activeTab === 'memory' && (
-              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-1">
+              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-12">
                 <MemoryView />
               </div>
             )}
 
             {activeTab === 'approvals' && (
-              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-1">
+              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-12">
                 <ApprovalsView onApprovalResolved={refreshSystemStatus} />
               </div>
             )}
 
             {activeTab === 'control' && (
-              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-1">
+              <div className="h-full overflow-y-auto mx-auto max-w-5xl px-4 pb-8 pt-12">
                 <ControlView device={device} onDeviceUpdated={refreshSystemStatus} />
               </div>
             )}
@@ -341,34 +272,39 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 z-40 bg-[#0c2754]/20 backdrop-blur-xs"
+              className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r border-[#1e64c8]/15 bg-white/90 backdrop-blur-2xl p-4 shadow-2xl"
+              className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r p-4 shadow-2xl backdrop-blur-2xl ${
+                isDark
+                  ? 'border-white/10 bg-slate-950/92 text-white'
+                  : 'border-[#1e64c8]/15 bg-white/92 text-[#0c2754]'
+              }`}
             >
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#1e64c8]/10">
+              <div
+                className={`flex items-center justify-between pb-3.5 border-b ${
+                  isDark ? 'border-white/10' : 'border-[#1e64c8]/10'
+                }`}
+              >
                 <div className="flex items-center gap-2.5">
-                  <PrimeAvatar state="idle" size="sm" showStatusPill={false} />
+                  <PrimeAvatar state="idle" size="sm" darkSurface={isDark} showStatusPill={false} />
                   <div>
-                    <p className="text-xs font-semibold text-[#0c2754]">Fexzy Prime</p>
-                    <p className="text-[10px] font-medium text-[#1e64c8] flex items-center gap-1">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          device?.is_online ? 'bg-emerald-500' : 'bg-neutral-400'
-                        }`}
-                      />
-                      {device?.is_online ? 'HP EliteBook Online' : 'Cloud Brain Active'}
+                    <p className="text-xs font-semibold">Fexzy Prime</p>
+                    <p className="text-[10px] font-medium text-cyan-400">
+                      {device?.is_online ? 'HP EliteBook Online' : activeModelLabel}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="h-7 w-7 rounded-lg text-[#0c2754]/70 hover:bg-[#1e64c8]/10 flex items-center justify-center transition-colors"
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
                 >
                   <FaXmark className="h-3.5 w-3.5" />
                 </button>
@@ -385,7 +321,9 @@ export default function App() {
                     }}
                     className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all ${
                       activeTab === item.id
-                        ? 'bg-[#0c2754] text-white shadow-sm'
+                        ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-md'
+                        : isDark
+                        ? 'text-slate-300 hover:bg-white/10'
                         : 'text-[#0c2754]/80 hover:bg-[#1e64c8]/[0.08]'
                     }`}
                   >
@@ -403,7 +341,7 @@ export default function App() {
               </div>
 
               <div className="mt-5 flex items-center justify-between px-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-neutral-400">
+                <span className="text-[10.5px] font-semibold uppercase tracking-wider opacity-50">
                   Threads
                 </span>
                 <button
@@ -414,7 +352,7 @@ export default function App() {
                     setActiveMode('general');
                     setDrawerOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0c2754] px-2 py-1 text-[10.5px] font-medium text-white hover:bg-[#163f82] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 border border-cyan-400/30 px-2 py-1 text-[10.5px] font-medium text-cyan-300 hover:bg-cyan-500/30"
                 >
                   <FaPlus className="h-2.5 w-2.5" />
                   <span>New</span>
@@ -428,9 +366,7 @@ export default function App() {
                     <TextSkeleton width="w-28" />
                   </div>
                 ) : conversations.length === 0 ? (
-                  <p className="text-[11px] text-neutral-400 px-2 py-2">
-                    No threads yet.
-                  </p>
+                  <p className="text-[11px] opacity-50 px-2 py-2">No threads yet.</p>
                 ) : (
                   conversations.map((conv) => (
                     <div
@@ -443,21 +379,21 @@ export default function App() {
                       }}
                       className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 cursor-pointer transition-colors ${
                         activeConvId === conv.id && activeTab === 'chat'
-                          ? 'bg-[#0c2754] text-white'
-                          : 'hover:bg-[#1e64c8]/[0.07] text-[#0c2754]'
+                          ? 'bg-white/15 font-semibold'
+                          : isDark
+                          ? 'hover:bg-white/5 text-slate-300'
+                          : 'hover:bg-sky-50 text-[#0c2754]'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <FaCommentDots className="h-3 w-3 shrink-0 opacity-60" />
-                        <span className="text-xs font-medium truncate">
-                          {conv.title}
-                        </span>
+                        <FaCommentDots className="h-3 w-3 shrink-0 opacity-55" />
+                        <span className="text-xs truncate">{conv.title}</span>
                       </div>
                       <button
                         type="button"
                         onClick={(e) => handleDeleteConversation(conv.id, e)}
                         title="Delete thread"
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/20 transition-opacity"
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/15 transition-opacity"
                       >
                         <FaTrash className="h-2.5 w-2.5" />
                       </button>
@@ -466,14 +402,14 @@ export default function App() {
                 )}
               </div>
 
-              <div className="mt-3 pt-3 border-t border-[#1e64c8]/10">
+              <div className={`mt-3 pt-3 border-t ${isDark ? 'border-white/10' : 'border-[#1e64c8]/10'}`}>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-red-200/70 bg-red-50/70 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-100/70 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/20 transition-colors"
                 >
                   <FaRightFromBracket className="h-3 w-3" />
-                  <span>Lock Vault</span>
+                  <span>Lock Machine</span>
                 </button>
               </div>
             </motion.aside>

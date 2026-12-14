@@ -6,235 +6,230 @@ export type { AvatarState };
 
 interface PrimeAvatarProps {
   state?: AvatarState;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'stage';
   activeEngine?: string;
   modeLabel?: string;
   showStatusPill?: boolean;
+  darkSurface?: boolean;
+  onTap?: () => void;
 }
 
 export function PrimeAvatar({
   state = 'idle',
-  size = 'md',
+  size = 'stage',
   activeEngine,
   modeLabel,
   showStatusPill = true,
+  darkSurface = true,
+  onTap,
 }: PrimeAvatarProps) {
-  const rawId = useId();
-  const uid = rawId.replace(/:/g, '');
+  const uid = useId().replace(/:/g, '');
 
   const dimensions =
     size === 'sm'
       ? 'h-9 w-9'
+      : size === 'md'
+      ? 'h-20 w-20'
       : size === 'lg'
-      ? 'h-28 w-28 sm:h-32 sm:w-32'
-      : 'h-16 w-16';
+      ? 'h-32 w-32 sm:h-36 sm:w-36'
+      : 'h-48 w-48 sm:h-56 sm:w-56';
 
   const isListening = state === 'listening';
   const isThinking = state === 'thinking';
   const isSpeaking = state === 'speaking';
 
   return (
-    <div className="relative inline-flex flex-col items-center select-none">
+    <div
+      onClick={onTap}
+      className={`relative inline-flex flex-col items-center select-none ${
+        onTap ? 'cursor-pointer' : ''
+      }`}
+    >
       <div className="relative flex items-center justify-center">
-        {/* Ambient State-Reactive Glow (No Spinning Loader Circle) */}
+        {/* Neon Living Presence Aura */}
         <motion.div
           animate={{
             scale: isSpeaking
-              ? [1, 1.2, 1.06, 1.24, 1]
+              ? [1, 1.24, 1.08, 1.28, 1]
               : isListening
-              ? [1, 1.18, 1.04, 1.16, 1]
+              ? [1, 1.2, 1.06, 1.18, 1]
               : isThinking
-              ? [0.96, 1.14, 0.96]
-              : [1, 1.05, 1],
+              ? [0.96, 1.16, 0.96]
+              : [1, 1.08, 1],
             opacity: isSpeaking
-              ? [0.45, 0.8, 0.5]
+              ? [0.55, 0.9, 0.6]
               : isListening
-              ? [0.45, 0.78, 0.45]
+              ? [0.5, 0.85, 0.5]
               : isThinking
-              ? [0.38, 0.72, 0.38]
-              : [0.22, 0.34, 0.22],
+              ? [0.45, 0.8, 0.45]
+              : [0.3, 0.48, 0.3],
           }}
           transition={{
-            duration: isSpeaking ? 0.85 : isListening ? 1.25 : isThinking ? 1.9 : 3.6,
+            duration: isSpeaking ? 0.85 : isListening ? 1.2 : isThinking ? 1.8 : 3.8,
             repeat: Infinity,
             ease: 'easeInOut',
           }}
-          className={`absolute inset-0 rounded-full blur-xl pointer-events-none ${
+          className={`absolute -inset-4 rounded-full blur-2xl pointer-events-none ${
             isListening
-              ? 'bg-sky-400'
+              ? 'bg-cyan-400'
               : isThinking
               ? 'bg-indigo-500'
               : isSpeaking
-              ? 'bg-[#1e64c8]'
-              : 'bg-[#5aa9f8]'
+              ? 'bg-sky-500'
+              : 'bg-blue-500/80'
           }`}
         />
 
-        {/* Voice Sonar Waves when Listening or Speaking */}
+        {/* Sonar Voice Ripples when Listening or Responding */}
         {(isListening || isSpeaking) && (
           <>
             <motion.span
-              initial={{ scale: 0.95, opacity: 0.7 }}
-              animate={{ scale: isSpeaking ? 1.5 : 1.42, opacity: 0 }}
-              transition={{
-                duration: isSpeaking ? 1.2 : 1.45,
-                repeat: Infinity,
-                ease: 'easeOut',
-              }}
+              initial={{ scale: 0.96, opacity: 0.75 }}
+              animate={{ scale: isSpeaking ? 1.48 : 1.4, opacity: 0 }}
+              transition={{ duration: 1.35, repeat: Infinity, ease: 'easeOut' }}
               className={`absolute inset-0 rounded-full border-2 pointer-events-none ${
-                isListening ? 'border-sky-400/75' : 'border-[#1e64c8]/70'
+                isListening ? 'border-cyan-400/80' : 'border-sky-400/75'
               }`}
             />
             <motion.span
-              initial={{ scale: 0.95, opacity: 0.5 }}
+              initial={{ scale: 0.96, opacity: 0.5 }}
               animate={{ scale: isSpeaking ? 1.72 : 1.62, opacity: 0 }}
-              transition={{
-                duration: isSpeaking ? 1.2 : 1.45,
-                delay: 0.4,
-                repeat: Infinity,
-                ease: 'easeOut',
-              }}
-              className="absolute inset-0 rounded-full border border-sky-400/45 pointer-events-none"
+              transition={{ duration: 1.35, delay: 0.42, repeat: Infinity, ease: 'easeOut' }}
+              className="absolute inset-0 rounded-full border border-indigo-400/50 pointer-events-none"
             />
           </>
         )}
 
-        {/* Breathing Neural Halo when Thinking (Replaces Spinning Circle) */}
+        {/* Thinking Breathing Pulse Ring (NO spinning circle) */}
         {isThinking && (
           <motion.span
-            animate={{
-              scale: [1, 1.22, 1],
-              opacity: [0.55, 0.15, 0.55],
-            }}
-            transition={{
-              duration: 1.8,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-            className="absolute -inset-1 rounded-full border border-indigo-400/60 bg-indigo-400/10 pointer-events-none"
+            animate={{ scale: [1, 1.18, 1], opacity: [0.65, 0.15, 0.65] }}
+            transition={{ duration: 1.7, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute -inset-2 rounded-full border border-indigo-400/70 bg-indigo-500/10 pointer-events-none"
           />
         )}
 
-        {/* Main Circular Portrait Frame */}
+        {/* Living Portrait Container */}
         <motion.div
           animate={{
             y: isSpeaking
-              ? [0, -2.5, 0, -1.8, 0]
+              ? [0, -4, 0, -2.5, 0]
               : isThinking
-              ? [0, -3, 0]
-              : isListening
-              ? [0, -1.5, 0]
-              : [0, -1.5, 0],
-            scale: isSpeaking
-              ? [1, 1.035, 0.995, 1.03, 1]
-              : isListening
-              ? [1, 1.03, 1]
-              : isThinking
-              ? [1, 1.02, 1]
-              : 1,
+              ? [0, -5, 0]
+              : [0, -3, 0],
+            scale: isSpeaking ? [1, 1.03, 0.99, 1.025, 1] : isListening ? [1, 1.025, 1] : 1,
           }}
           transition={{
-            duration: isSpeaking ? 0.62 : isThinking ? 1.9 : isListening ? 1.2 : 3.4,
+            duration: isSpeaking ? 0.7 : isThinking ? 2.1 : 3.6,
             repeat: Infinity,
             ease: 'easeInOut',
           }}
-          className={`relative ${dimensions} rounded-full overflow-hidden shadow-[0_8px_28px_rgba(12,39,84,0.22)] ring-2 ${
+          className={`relative ${dimensions} rounded-full overflow-hidden ring-2 transition-shadow ${
             isListening
-              ? 'ring-sky-400'
+              ? 'ring-cyan-400 shadow-[0_0_45px_rgba(34,211,238,0.45)]'
               : isThinking
-              ? 'ring-indigo-400/90'
+              ? 'ring-indigo-400 shadow-[0_0_45px_rgba(129,140,248,0.45)]'
               : isSpeaking
-              ? 'ring-[#1e64c8]'
-              : 'ring-white/80'
-          } bg-[#b8defd]`}
+              ? 'ring-sky-400 shadow-[0_0_50px_rgba(56,189,248,0.5)]'
+              : darkSurface
+              ? 'ring-sky-400/40 shadow-[0_0_38px_rgba(56,189,248,0.28)]'
+              : 'ring-white shadow-[0_12px_36px_rgba(12,39,84,0.22)]'
+          }`}
         >
-          {/* Custom Animated Vector Portrait matching Fexzy Prime's Blue Hoodie Avatar */}
-          <svg
-            viewBox="0 0 200 200"
-            className="h-full w-full"
-            xmlns="http://www.w3.org/2000/svg"
-          >
+          <svg viewBox="0 0 200 200" className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <radialGradient id={`${uid}-aura`} cx="50%" cy="42%" r="58%">
-                <stop offset="0%" stopColor={isThinking ? '#e0e7ff' : '#d6ecff'} />
-                <stop offset="68%" stopColor={isThinking ? '#bdd3fc' : '#b5dbfc'} />
-                <stop offset="100%" stopColor={isThinking ? '#9cb9f8' : '#9ecdf9'} />
+              <radialGradient id={`${uid}-aura`} cx="50%" cy="40%" r="60%">
+                <stop offset="0%" stopColor={darkSurface ? '#133163' : '#d6ecff'} />
+                <stop offset="65%" stopColor={darkSurface ? '#0a1c3f' : '#b5dbfc'} />
+                <stop offset="100%" stopColor={darkSurface ? '#061126' : '#9ecdf9'} />
               </radialGradient>
               <linearGradient id={`${uid}-face`} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#2774dc" />
-                <stop offset="100%" stopColor="#1b5cb8" />
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="55%" stopColor="#2563eb" />
+                <stop offset="100%" stopColor="#1d4ed8" />
               </linearGradient>
               <linearGradient id={`${uid}-hoodie`} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#113670" />
-                <stop offset="100%" stopColor="#0a224a" />
+                <stop offset="0%" stopColor="#123a7a" />
+                <stop offset="100%" stopColor="#081a3d" />
               </linearGradient>
             </defs>
 
-            {/* Sky-Blue Circle Backdrop */}
+            {/* Backdrop */}
             <circle cx="100" cy="100" r="100" fill={`url(#${uid}-aura)`} />
             <motion.circle
               cx="100"
               cy="100"
-              r="84"
+              r="86"
               fill="none"
-              stroke="#ffffff"
+              stroke={darkSurface ? '#38bdf8' : '#ffffff'}
               strokeWidth="1.5"
               animate={{
-                strokeOpacity: isThinking
-                  ? [0.2, 0.65, 0.2]
-                  : isListening || isSpeaking
-                  ? [0.25, 0.55, 0.25]
-                  : 0.28,
+                strokeOpacity: isSpeaking || isListening ? [0.22, 0.7, 0.22] : [0.16, 0.34, 0.16],
               }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
             />
 
-            {/* Subtle Thinking Neural Shimmer Wave Behind Silhouette */}
-            {isThinking && (
-              <motion.circle
-                cx="100"
-                cy="86"
-                r="56"
-                fill="#818cf8"
-                animate={{
-                  r: [42, 66, 42],
-                  opacity: [0.1, 0.28, 0.1],
-                }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-              />
-            )}
-
-            {/* Breathing Upper Body & Dark Navy Hoodie */}
+            {/* LIVE BREATHING UPPER BODY, SHOULDERS & ARMS */}
             <motion.g
+              style={{ originX: '100px', originY: '185px' }}
               animate={{
-                y: isSpeaking ? [0, -2, 0] : isListening ? [0, -1.6, 0] : [0, -1.2, 0],
+                scaleY: isSpeaking ? [1, 1.045, 0.99, 1.035, 1] : [1, 1.032, 1],
+                scaleX: isSpeaking ? [1, 1.025, 1] : [1, 1.018, 1],
+                rotate: isSpeaking
+                  ? [-2.2, 2.4, -1.6, 1.2, 0]
+                  : isListening
+                  ? [0, 1.6, 0]
+                  : [-0.8, 0.8, -0.8],
               }}
               transition={{
-                duration: isSpeaking ? 0.55 : isListening ? 1.2 : 3.2,
+                duration: isSpeaking ? 1.15 : isListening ? 1.8 : 3.4,
                 repeat: Infinity,
                 ease: 'easeInOut',
               }}
             >
-              {/* Shoulders & Torso */}
+              {/* Torso & Shoulders */}
               <path
-                d="M 34 186 C 36 152, 56 138, 82 135 L 118 135 C 144 138, 164 152, 166 186 Z"
+                d="M 28 192 C 32 152, 54 137, 82 134 L 118 134 C 146 137, 168 152, 172 192 Z"
                 fill={`url(#${uid}-hoodie)`}
               />
 
-              {/* Hoodie Collar Fold */}
+              {/* Expressive Left & Right Shoulder/Arm Motion */}
+              <motion.path
+                d="M 38 155 C 32 168, 30 180, 32 195 L 54 195 C 53 180, 56 167, 62 156 Z"
+                fill="#0d2b5b"
+                animate={{
+                  rotate: isSpeaking ? [-3.5, 4, -2, 0] : [-0.8, 1.2, -0.8],
+                  y: isSpeaking ? [0, -3, 0] : [0, -1, 0],
+                }}
+                style={{ originX: '52px', originY: '154px' }}
+                transition={{ duration: isSpeaking ? 0.9 : 3.4, repeat: Infinity, ease: 'easeInOut' }}
+              />
+              <motion.path
+                d="M 162 155 C 168 168, 170 180, 168 195 L 146 195 C 147 180, 144 167, 138 156 Z"
+                fill="#0d2b5b"
+                animate={{
+                  rotate: isSpeaking ? [4, -3.5, 2.5, 0] : [0.8, -1.2, 0.8],
+                  y: isSpeaking ? [0, -3.5, 0] : [0, -1, 0],
+                }}
+                style={{ originX: '148px', originY: '154px' }}
+                transition={{ duration: isSpeaking ? 0.95 : 3.4, repeat: Infinity, ease: 'easeInOut' }}
+              />
+
+              {/* Hoodie Collar */}
               <path
                 d="M 65 134 C 66 122, 82 119, 100 119 C 118 119, 134 122, 135 134 C 127 148, 113 154, 100 154 C 87 154, 73 148, 65 134 Z"
-                fill="#0d2b5b"
+                fill="#0b244e"
               />
               <path
                 d="M 73 135 C 82 146, 91 151, 100 151 C 109 151, 118 146, 127 135"
                 fill="none"
-                stroke="#194a94"
-                strokeWidth="2.5"
+                stroke="#38bdf8"
+                strokeOpacity="0.45"
+                strokeWidth="2.2"
                 strokeLinecap="round"
               />
 
-              {/* Crisp White Hoodie Drawstrings */}
+              {/* Drawstrings */}
               <motion.rect
                 x="85.5"
                 y="148"
@@ -242,10 +237,9 @@ export function PrimeAvatar({
                 height="36"
                 rx="2"
                 fill="#f8fbff"
-                animate={{
-                  rotate: isSpeaking ? [-1.8, 1.8, -1.8] : [-0.6, 0.6, -0.6],
-                }}
-                transition={{ duration: isSpeaking ? 1.1 : 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                style={{ originX: '87.5px', originY: '148px' }}
+                animate={{ rotate: isSpeaking ? [-3, 3.5, -2.5] : [-1, 1, -1] }}
+                transition={{ duration: isSpeaking ? 0.9 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
               />
               <motion.rect
                 x="110.5"
@@ -254,43 +248,38 @@ export function PrimeAvatar({
                 height="36"
                 rx="2"
                 fill="#f8fbff"
-                animate={{
-                  rotate: isSpeaking ? [1.8, -1.8, 1.8] : [0.6, -0.6, 0.6],
-                }}
-                transition={{ duration: isSpeaking ? 1.1 : 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                style={{ originX: '112.5px', originY: '148px' }}
+                animate={{ rotate: isSpeaking ? [3, -3.5, 2.5] : [1, -1, 1] }}
+                transition={{ duration: isSpeaking ? 0.9 : 2.8, repeat: Infinity, ease: 'easeInOut' }}
               />
             </motion.g>
 
-            {/* Animated Head, Curly Hair & Royal Blue Face Silhouette */}
+            {/* LIVE ANIMATED HEAD & FACE */}
             <motion.g
+              style={{ originX: '100px', originY: '122px' }}
               animate={{
                 rotate: isThinking
-                  ? [-3.5, 2.5, -3.5]
+                  ? [-5, 3.5, -4]
                   : isListening
-                  ? [0, 2.2, 0, -1.2, 0]
+                  ? [0, 3.8, 1.5, -2, 0]
                   : isSpeaking
-                  ? [-1.6, 1.6, -1.0, 0.8, 0]
-                  : [0, 0.8, 0, -0.8, 0],
-                y: isSpeaking ? [0, -2.5, 0] : isThinking ? [0, -1.8, 0] : [0, -1, 0],
+                  ? [-2.8, 2.6, -1.8, 1.4, 0]
+                  : [-1.4, 1.4, -1.4],
+                y: isSpeaking ? [0, -3.5, 0, -2, 0] : isThinking ? [0, -2.5, 0] : [0, -1.8, 0],
               }}
-              style={{ originX: '100px', originY: '115px' }}
               transition={{
-                duration: isSpeaking ? 0.5 : isThinking ? 1.85 : isListening ? 1.6 : 4.2,
+                duration: isSpeaking ? 0.65 : isThinking ? 2.1 : isListening ? 1.8 : 4.2,
                 repeat: Infinity,
                 ease: 'easeInOut',
               }}
             >
               {/* Neck */}
-              <path
-                d="M 87 110 L 113 110 L 115 139 C 108 147, 92 147, 85 139 Z"
-                fill="#1956ad"
-              />
-              {/* Chin Shadow */}
-              <ellipse cx="100" cy="117" rx="14" ry="6" fill="#13458f" opacity="0.55" />
+              <path d="M 87 110 L 113 110 L 115 139 C 108 147, 92 147, 85 139 Z" fill="#1d4ed8" />
+              <ellipse cx="100" cy="117" rx="14" ry="6" fill="#133a8a" opacity="0.55" />
 
               {/* Ears */}
-              <ellipse cx="69" cy="92" rx="6.5" ry="10.5" fill="#1b5cb8" />
-              <ellipse cx="131" cy="92" rx="6.5" ry="10.5" fill="#1b5cb8" />
+              <ellipse cx="69" cy="92" rx="6.5" ry="10.5" fill="#2563eb" />
+              <ellipse cx="131" cy="92" rx="6.5" ry="10.5" fill="#2563eb" />
 
               {/* Face Silhouette */}
               <path
@@ -298,8 +287,8 @@ export function PrimeAvatar({
                 fill={`url(#${uid}-face)`}
               />
 
-              {/* Dark Navy Curly Afro Hair */}
-              <g fill="#0c2856">
+              {/* Curly Afro Hair */}
+              <g fill="#081a3d">
                 <circle cx="100" cy="45" r="13" />
                 <circle cx="85" cy="48" r="12" />
                 <circle cx="115" cy="48" r="12" />
@@ -309,17 +298,15 @@ export function PrimeAvatar({
                 <circle cx="132" cy="70" r="10" />
                 <circle cx="71" cy="81" r="7.5" />
                 <circle cx="129" cy="81" r="7.5" />
-                {/* Inner Curl Crown */}
                 <circle cx="92" cy="54" r="11" />
                 <circle cx="108" cy="54" r="11" />
                 <circle cx="80" cy="61" r="10" />
                 <circle cx="120" cy="61" r="10" />
-                {/* Clean Fade Taper */}
                 <path d="M 70 76 L 75 74 L 74 87 L 70 84 Z" />
                 <path d="M 130 76 L 125 74 L 126 87 L 130 84 Z" />
               </g>
 
-              {/* Listening Acoustic Pulse Bars on Face */}
+              {/* Listening Acoustic Bars */}
               {isListening && (
                 <g transform="translate(88, 99)">
                   {[0, 1, 2, 3].map((bar) => (
@@ -327,26 +314,20 @@ export function PrimeAvatar({
                       key={bar}
                       x={bar * 7}
                       y={0}
-                      width="3.2"
-                      rx="1.6"
+                      width="3.4"
+                      rx="1.7"
                       fill="#e0f2fe"
                       animate={{
-                        height: [3, 9, 4, 11, 3],
-                        y: [4, 1, 3.5, 0, 4],
-                        opacity: [0.65, 1, 0.75, 1, 0.65],
+                        height: [3, 11, 4, 13, 3],
+                        y: [4, 0, 3.5, -1, 4],
                       }}
-                      transition={{
-                        duration: 0.7,
-                        delay: bar * 0.11,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
+                      transition={{ duration: 0.65, delay: bar * 0.1, repeat: Infinity }}
                     />
                   ))}
                 </g>
               )}
 
-              {/* Thinking Thought-Wave Dots on Face */}
+              {/* Thinking Pulse Dots */}
               {isThinking && (
                 <g transform="translate(87, 102)">
                   {[0, 1, 2].map((dot) => (
@@ -354,44 +335,31 @@ export function PrimeAvatar({
                       key={dot}
                       cx={dot * 13}
                       cy={0}
-                      r="2.6"
+                      r="2.8"
                       fill="#e0e7ff"
-                      animate={{
-                        cy: [0, -4, 0],
-                        opacity: [0.45, 1, 0.45],
-                      }}
-                      transition={{
-                        duration: 0.9,
-                        delay: dot * 0.18,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
+                      animate={{ cy: [0, -4.5, 0], opacity: [0.45, 1, 0.45] }}
+                      transition={{ duration: 0.85, delay: dot * 0.16, repeat: Infinity }}
                     />
                   ))}
                 </g>
               )}
 
-              {/* Voice-Reactive Equalizer Bars on Face when Responding/Speaking */}
+              {/* Speaking Vocal Equalizer */}
               {isSpeaking && (
-                <g transform="translate(86, 97)">
+                <g transform="translate(85, 97)">
                   {[0, 1, 2, 3, 4].map((bar) => (
                     <motion.rect
                       key={bar}
-                      x={bar * 6}
+                      x={bar * 6.5}
                       y={0}
-                      width="3.2"
-                      rx="1.6"
-                      fill="#d6ecff"
+                      width="3.4"
+                      rx="1.7"
+                      fill="#e0f2fe"
                       animate={{
-                        height: [3, 11 + (bar % 2) * 4, 4, 13, 3],
-                        y: [4.5, 0, 3.5, -1, 4.5],
+                        height: [3, 12 + (bar % 2) * 5, 4, 14, 3],
+                        y: [5, 0, 4, -1.5, 5],
                       }}
-                      transition={{
-                        duration: 0.46,
-                        delay: bar * 0.08,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      }}
+                      transition={{ duration: 0.44, delay: bar * 0.08, repeat: Infinity }}
                     />
                   ))}
                 </g>
@@ -401,31 +369,36 @@ export function PrimeAvatar({
         </motion.div>
       </div>
 
-      {/* Live Status & Active Model Pill (shown on md/lg sizes when enabled) */}
       {showStatusPill && size !== 'sm' && (activeEngine || modeLabel) && (
-        <div className="mt-2.5 flex items-center gap-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#1e64c8]/15 px-2.5 py-0.5 shadow-sm">
+        <div
+          className={`mt-3.5 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 backdrop-blur-xl shadow-sm ${
+            darkSurface
+              ? 'border-sky-400/25 bg-slate-950/70 text-sky-100'
+              : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754]'
+          }`}
+        >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               isSpeaking
-                ? 'bg-[#1e64c8] animate-ping'
+                ? 'bg-sky-400 animate-ping'
                 : isListening
-                ? 'bg-sky-500 animate-pulse'
+                ? 'bg-cyan-400 animate-pulse'
                 : isThinking
-                ? 'bg-indigo-500 animate-pulse'
-                : 'bg-emerald-500'
+                ? 'bg-indigo-400 animate-pulse'
+                : 'bg-emerald-400'
             }`}
           />
-          <span className="text-[10px] font-semibold text-[#0c2754]">
+          <span className="text-[11px] font-semibold">
             {isListening
               ? 'Listening...'
               : isThinking
               ? 'Thinking...'
               : isSpeaking
               ? 'Speaking'
-              : modeLabel ?? 'Ready'}
+              : modeLabel ?? 'Online'}
           </span>
           {activeEngine && (
-            <span className="text-[10px] font-medium text-[#1e64c8]">
+            <span className={darkSurface ? 'text-[10.5px] text-sky-300' : 'text-[10.5px] text-[#1e64c8]'}>
               · {activeEngine}
             </span>
           )}

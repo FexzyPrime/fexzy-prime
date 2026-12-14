@@ -26,6 +26,20 @@ export type ModelTier =
 
 export type AvatarState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
+export type NeonAccent = 'aurora' | 'violet' | 'emerald' | 'crimson' | 'solar';
+
+export interface PrimeThemeConfig {
+  theme: 'dark' | 'light';
+  accent: NeonAccent;
+}
+
+export interface PrimeIllustration {
+  id: string;
+  title: string;
+  caption?: string;
+  svg: string;
+}
+
 export interface PrimeStreamMeta {
   conversation_id: string;
   model_used: string;
@@ -38,6 +52,15 @@ export interface PrimeStreamMeta {
   failover_used?: boolean;
   failover_reason?: string | null;
   thinking_enabled?: boolean;
+}
+
+export interface PrimeStreamDone {
+  conversation_id: string;
+  message_id?: string;
+  model_used: string;
+  mode?: ChatMode;
+  failover_used?: boolean;
+  cost_usd: number;
 }
 
 export interface Conversation {
