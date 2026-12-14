@@ -3,8 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { NeonStageBackground } from './NeonStageBackground';
 
-const HERO_WORDS = ['Hey,', "I'm"];
-
 export function PublicLanding() {
   const [vaultOpen, setVaultOpen] = useState(
     () => typeof window !== 'undefined' && window.location.search.includes('vault=1')
@@ -59,66 +57,66 @@ export function PublicLanding() {
   };
 
   return (
-    <div className="relative min-h-dvh w-full bg-[#050814] flex flex-col items-center justify-center px-6 text-center overflow-hidden select-none">
+    <div className="relative min-h-dvh w-full bg-[#01030a] flex flex-col items-center justify-center px-6 text-center overflow-hidden select-none">
       <NeonStageBackground theme="dark" accent="aurora" state="idle" pulseKey={pulseKey} />
 
       <div
         onClick={handleHeadlineTap}
-        className="relative z-10 max-w-2xl flex flex-col items-center cursor-default"
+        className="relative z-10 max-w-3xl flex flex-col items-center cursor-default"
       >
-        {/* Subtle Animated Eyebrow */}
+        {/* Minimal Pulse Pill */}
         <motion.div
-          initial={{ opacity: 0, y: 10, filter: 'blur(8px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="mb-4 inline-flex items-center gap-2 rounded-full border border-sky-400/20 bg-white/[0.04] px-3.5 py-1 text-[11px] font-medium tracking-[0.18em] uppercase text-sky-300/80 backdrop-blur-md"
+          className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-950/30 px-3.5 py-1 backdrop-blur-md"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-          <span>FEXZY PRIME</span>
+          <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse" />
+          <span className="font-mono-tech text-[10.5px] font-medium tracking-[0.22em] uppercase text-blue-200/80">
+            FEXZY PRIME
+          </span>
         </motion.div>
 
-        {/* Staggered Word-by-Word Kinetic Headline */}
-        <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white leading-[1.12] flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          {HERO_WORDS.map((word, idx) => (
-            <motion.span
-              key={word}
-              initial={{ opacity: 0, y: 22, filter: 'blur(12px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={{
-                duration: 0.6,
-                delay: 0.12 + idx * 0.1,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="inline-block"
-            >
-              {word}
-            </motion.span>
-          ))}
+        {/* Kinetic Unbounded Display Headline */}
+        <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-white leading-[1.2] flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2">
+          <motion.span
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-block"
+          >
+            Hey,
+          </motion.span>
 
           <motion.span
-            initial={{ opacity: 0, y: 22, scale: 0.96, filter: 'blur(12px)' }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-            transition={{
-              duration: 0.7,
-              delay: 0.34,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="inline-block bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(56,189,248,0.35)]"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-block"
+          >
+            I'm
+          </motion.span>
+
+          <motion.span
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-block bg-gradient-to-r from-white via-blue-200 to-blue-400 bg-clip-text text-transparent"
           >
             Fexzy Prime.
           </motion.span>
 
           <motion.span
-            initial={{ opacity: 0, scale: 0.5, rotate: -20 }}
+            initial={{ opacity: 0, scale: 0.4, rotate: -18 }}
             animate={{
               opacity: 1,
               scale: 1,
               rotate: [0, 16, -8, 12, 0],
             }}
             transition={{
-              opacity: { duration: 0.4, delay: 0.5 },
-              scale: { duration: 0.45, delay: 0.5 },
-              rotate: { duration: 1.1, delay: 0.65, ease: 'easeInOut' },
+              opacity: { duration: 0.35, delay: 0.48 },
+              scale: { duration: 0.45, delay: 0.48 },
+              rotate: { duration: 1.15, delay: 0.62, ease: 'easeInOut' },
             }}
             className="inline-block origin-bottom-right"
             aria-hidden="true"
@@ -127,24 +125,23 @@ export function PublicLanding() {
           </motion.span>
         </h1>
 
-        {/* Glowing Divider Line */}
+        {/* Sweeping Cobalt Light Rule */}
         <motion.div
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
-          transition={{ duration: 0.75, delay: 0.52, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-6 h-px w-28 bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent"
+          transition={{ duration: 0.8, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-7 h-[1.5px] w-32 bg-gradient-to-r from-transparent via-blue-400/80 to-transparent"
         />
 
         {/* Animated Subtitle */}
         <motion.p
-          initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }}
-          animate={{ opacity: [0, 0.92, 0.72, 0.92], y: 0, filter: 'blur(0px)' }}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: [0, 0.92, 0.68, 0.92], y: 0 }}
           transition={{
-            y: { duration: 0.6, delay: 0.58, ease: [0.22, 1, 0.36, 1] },
-            filter: { duration: 0.6, delay: 0.58 },
-            opacity: { duration: 4.5, delay: 0.58, repeat: Infinity, ease: 'easeInOut' },
+            y: { duration: 0.65, delay: 0.56, ease: [0.22, 1, 0.36, 1] },
+            opacity: { duration: 4.5, delay: 0.56, repeat: Infinity, ease: 'easeInOut' },
           }}
-          className="mt-5 text-sm sm:text-base font-medium tracking-wide text-sky-100/80"
+          className="mt-5 text-sm sm:text-base font-medium tracking-wide text-blue-100/75"
         >
           The prime version of Fexzy.
         </motion.p>
@@ -158,7 +155,7 @@ export function PublicLanding() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setVaultOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md px-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md px-4"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 12 }}
@@ -166,11 +163,11 @@ export function PublicLanding() {
               exit={{ opacity: 0, scale: 0.94, y: 12 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs rounded-3xl border border-sky-400/25 bg-[#080d1e]/95 p-6 text-left shadow-2xl backdrop-blur-2xl"
+              className="w-full max-w-xs rounded-3xl border border-blue-400/25 bg-[#040a1d]/95 p-6 text-left shadow-2xl backdrop-blur-xl"
             >
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-semibold tracking-wide text-white">
-                  Fexzy Prime Vault
+                <span className="font-display text-xs font-semibold tracking-tight text-white">
+                  Fexzy Prime
                 </span>
                 <button
                   type="button"
@@ -189,7 +186,7 @@ export function PublicLanding() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email"
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
+                  className="w-full rounded-xl border border-blue-400/20 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
                 />
                 <input
                   type="password"
@@ -197,7 +194,7 @@ export function PublicLanding() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
+                  className="w-full rounded-xl border border-blue-400/20 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
                 />
 
                 {authError && (
@@ -209,9 +206,9 @@ export function PublicLanding() {
                 <button
                   type="submit"
                   disabled={signingIn}
-                  className="w-full rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 px-3 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 transition-opacity shadow-lg"
+                  className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 px-3 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 transition-opacity shadow-lg"
                 >
-                  {signingIn ? 'Waking Machine...' : 'Enter Fexzy Prime'}
+                  {signingIn ? 'Waking Machine...' : 'Enter Machine'}
                 </button>
               </form>
             </motion.div>

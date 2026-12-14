@@ -2,18 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-@property --prime-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
 @layer base {
   html,
   body,
   #root {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
-    background-color: #03060f;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background-color: #01030a;
     color: #f8fafc;
     margin: 0;
     padding: 0;
@@ -32,69 +26,60 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.22);
+    background: rgba(59, 130, 246, 0.25);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.38);
+    background: rgba(59, 130, 246, 0.45);
   }
 }
 
-/* Gemini-style rotating conic light */
-@keyframes prime-spin-angle {
-  to {
-    --prime-angle: 360deg;
+.font-display {
+  font-family: "Unbounded", "Plus Jakarta Sans", sans-serif;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* === SWEEPING COBALT ARC & STAGE MOTION (60-120 FPS GPU ONLY) === */
+
+@keyframes prime-arc-pulse {
+  0% {
+    stroke-dashoffset: 1200;
+  }
+  100% {
+    stroke-dashoffset: 0;
   }
 }
 
-/* Smooth GPU radial light drift (zero blur filter overhead) */
-@keyframes prime-nebula-1 {
+@keyframes prime-sapphire-breathe {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.85;
   }
   50% {
-    transform: translate3d(3.5%, 2.5%, 0) scale(1.07);
-  }
-}
-
-@keyframes prime-nebula-2 {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-3.5%, -2.5%, 0) scale(1.06);
-  }
-}
-
-@keyframes prime-horizon-wave {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scaleX(0.96);
-    opacity: 0.72;
-  }
-  50% {
-    transform: translate3d(0, -4px, 0) scaleX(1.06);
+    transform: translate3d(-1.5%, -1.5%, 0) scale(1.06);
     opacity: 1;
   }
 }
 
-/* Message-send Gemini edge light surge */
-@keyframes prime-edge-surge {
+@keyframes prime-send-wave {
   0% {
     opacity: 0.95;
-    transform: scale(0.992);
+    transform: translate3d(-2%, 2%, 0) scale(0.99);
   }
   100% {
     opacity: 0;
-    transform: scale(1.022);
+    transform: translate3d(1%, -1%, 0) scale(1.03);
   }
 }
 
-/* Outer voice ripple ring */
 @keyframes prime-sonar-ring {
   0% {
     transform: scale(0.98);
-    opacity: 0.7;
+    opacity: 0.65;
   }
   100% {
     transform: scale(1.42);
@@ -113,7 +98,6 @@
   }
 }
 
-/* Chest & ribcage breathing */
 @keyframes prime-chest-idle {
   0%, 100% {
     transform: translate3d(0, 0, 0) scaleY(1) scaleX(1);
@@ -135,7 +119,6 @@
   }
 }
 
-/* Independent shoulder / arm articulation */
 @keyframes prime-arm-left {
   0%, 100% {
     transform: translate3d(0, 0, 0) rotate(0deg);
@@ -178,7 +161,6 @@
   }
 }
 
-/* Hoodie drawstrings pendulum inertia */
 @keyframes prime-string-sway {
   0%, 100% {
     transform: rotate(0deg);
@@ -191,7 +173,6 @@
   }
 }
 
-/* Head posture & conversational cadence */
 @keyframes prime-head-idle {
   0%, 100% {
     transform: translate3d(0, 0, 0) rotate(0deg);
@@ -235,30 +216,4 @@
   80% {
     transform: translate3d(0, -2.2px, 0) rotate(-1.1deg);
   }
-}
-
-.prime-avatar-rim {
-  background: conic-gradient(
-    from var(--prime-angle),
-    #2563eb,
-    #38bdf8,
-    #818cf8,
-    #1d4ed8,
-    #2563eb
-  );
-  animation: prime-spin-angle 6s linear infinite;
-  will-change: transform;
-}
-
-.prime-avatar-rim-active {
-  background: conic-gradient(
-    from var(--prime-angle),
-    #38bdf8,
-    #a855f7,
-    #22d3ee,
-    #6366f1,
-    #38bdf8
-  );
-  animation: prime-spin-angle 2.1s linear infinite;
-  will-change: transform;
 }

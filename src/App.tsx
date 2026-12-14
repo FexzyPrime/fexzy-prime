@@ -46,7 +46,7 @@ export default function App() {
   const [activeMode, setActiveMode] = useState<ChatMode>('general');
   const [activeModelLabel, setActiveModelLabel] = useState<string>('Auto');
 
-  // Living Machine Global Visual State (Voice/Command Controlled by Prime)
+  // Global Visual State (Voice/Command Controlled by Prime)
   const [themeConfig, setThemeConfig] = useState<PrimeThemeConfig>(() => {
     try {
       const saved = localStorage.getItem('prime_theme_config');
@@ -158,13 +158,18 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-dvh w-full bg-[#050814] flex items-center justify-center">
-        <PrimeAvatar state="thinking" size="md" darkSurface showStatusPill={false} />
+      <div className="min-h-dvh w-full bg-[#01030a] flex items-center justify-center">
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-blue-400/20 bg-blue-950/30 px-4 py-1.5">
+          <span className="h-2 w-2 rounded-full bg-blue-400 animate-pulse" />
+          <span className="font-display text-xs font-medium tracking-wide text-blue-100">
+            Fexzy Prime
+          </span>
+        </div>
       </div>
     );
   }
 
-  // Public visitors on prime.fexzy.me see only the animated neon landing page
+  // Public visitors see only the clean animated landing page
   if (!session) {
     return <PublicLanding />;
   }
@@ -185,10 +190,10 @@ export default function App() {
     <div
       ref={stageRef}
       className={`relative h-dvh w-screen flex flex-col overflow-hidden transition-colors duration-500 ${
-        isDark ? 'bg-[#050814]' : 'bg-[#f3f7ff]'
+        isDark ? 'bg-[#01030a]' : 'bg-[#f3f7ff]'
       }`}
     >
-      {/* GPU-Composited Neon Stage Layer (z-0) */}
+      {/* Abyssal Midnight-Navy & Sweeping Cobalt Light Arc (z-0) */}
       <NeonStageBackground
         theme={themeConfig.theme}
         accent={themeConfig.accent}
@@ -205,8 +210,8 @@ export default function App() {
             aria-label="Open menu"
             className={`relative h-10 w-10 rounded-full border backdrop-blur-xl flex items-center justify-center shadow-lg transition-all ${
               isDark
-                ? 'border-white/15 bg-slate-950/75 text-sky-100 hover:border-cyan-400/50'
-                : 'border-[#1e64c8]/20 bg-white/85 text-[#0c2754] hover:bg-white'
+                ? 'border-blue-400/20 bg-[#040a1d]/80 text-blue-100 hover:border-blue-400/50'
+                : 'border-blue-600/20 bg-white/85 text-[#0c2754] hover:bg-white'
             }`}
           >
             <FaBars className="h-3.5 w-3.5" />
@@ -278,7 +283,7 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs"
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
             />
             <motion.aside
               initial={{ x: '-100%' }}
@@ -287,20 +292,22 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
               className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col border-r p-4 shadow-2xl backdrop-blur-2xl ${
                 isDark
-                  ? 'border-white/10 bg-slate-950/92 text-white'
-                  : 'border-[#1e64c8]/15 bg-white/92 text-[#0c2754]'
+                  ? 'border-blue-400/15 bg-[#030818]/94 text-white'
+                  : 'border-blue-600/15 bg-white/94 text-[#0c2754]'
               }`}
             >
               <div
                 className={`flex items-center justify-between pb-3.5 border-b ${
-                  isDark ? 'border-white/10' : 'border-[#1e64c8]/10'
+                  isDark ? 'border-blue-400/15' : 'border-blue-600/10'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <PrimeAvatar state="idle" size="sm" darkSurface={isDark} showStatusPill={false} />
                   <div>
-                    <p className="text-xs font-semibold">Fexzy Prime</p>
-                    <p className="text-[10px] font-medium text-cyan-400">
+                    <p className="font-display text-xs font-semibold tracking-tight">
+                      Fexzy Prime
+                    </p>
+                    <p className="font-mono-tech text-[10px] font-medium text-blue-400">
                       {device?.is_online ? 'HP EliteBook Online' : activeModelLabel}
                     </p>
                   </div>
@@ -308,6 +315,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
+                  aria-label="Close drawer"
                   className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${
                     isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'
                   }`}
@@ -327,10 +335,10 @@ export default function App() {
                     }}
                     className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all ${
                       activeTab === item.id
-                        ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-md'
+                        ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md'
                         : isDark
-                        ? 'text-slate-300 hover:bg-white/10'
-                        : 'text-[#0c2754]/80 hover:bg-[#1e64c8]/[0.08]'
+                        ? 'text-slate-300 hover:bg-white/[0.06]'
+                        : 'text-[#0c2754]/80 hover:bg-blue-600/[0.08]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
@@ -347,7 +355,7 @@ export default function App() {
               </div>
 
               <div className="mt-5 flex items-center justify-between px-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider opacity-50">
+                <span className="font-mono-tech text-[10px] font-medium uppercase tracking-wider opacity-50">
                   Threads
                 </span>
                 <button
@@ -358,7 +366,7 @@ export default function App() {
                     setActiveMode('general');
                     setDrawerOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 border border-cyan-400/30 px-2 py-1 text-[10.5px] font-medium text-cyan-300 hover:bg-cyan-500/30 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-500/20 border border-blue-400/30 px-2 py-1 text-[10.5px] font-medium text-blue-300 hover:bg-blue-500/30 transition-colors"
                 >
                   <FaPlus className="h-2.5 w-2.5" />
                   <span>New</span>
@@ -385,10 +393,10 @@ export default function App() {
                       }}
                       className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 cursor-pointer transition-colors ${
                         activeConvId === conv.id && activeTab === 'chat'
-                          ? 'bg-white/15 font-semibold'
+                          ? 'bg-blue-500/20 border border-blue-400/25 font-semibold'
                           : isDark
-                          ? 'hover:bg-white/5 text-slate-300'
-                          : 'hover:bg-sky-50 text-[#0c2754]'
+                          ? 'hover:bg-white/[0.05] text-slate-300'
+                          : 'hover:bg-blue-50 text-[#0c2754]'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -408,7 +416,11 @@ export default function App() {
                 )}
               </div>
 
-              <div className={`mt-3 pt-3 border-t ${isDark ? 'border-white/10' : 'border-[#1e64c8]/10'}`}>
+              <div
+                className={`mt-3 pt-3 border-t ${
+                  isDark ? 'border-blue-400/15' : 'border-blue-600/10'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={handleSignOut}

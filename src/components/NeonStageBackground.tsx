@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { AvatarState, NeonAccent } from '../types/prime';
 
 interface Props {
@@ -12,61 +13,62 @@ const PALETTES: Record<
   {
     bgDark: string;
     bgLight: string;
-    bloom1: string;
-    bloom2: string;
-    horizon: string;
-    conic: string;
-    surge: string;
+    deepCorner: string;
+    midCorner: string;
+    arcCore: string;
+    arcHot: string;
+    arcAura: string;
   }
 > = {
   aurora: {
-    bgDark: '#03060f',
+    bgDark: '#01030a',
     bgLight: '#f3f7ff',
-    bloom1: 'rgba(37, 99, 235, 0.28)',
-    bloom2: 'rgba(124, 58, 237, 0.24)',
-    horizon: 'rgba(56, 189, 248, 0.42)',
-    conic: '#38bdf8, #6366f1, #22d3ee, #a855f7, #38bdf8',
-    surge: 'rgba(56, 189, 248, 0.55)',
+    deepCorner: '#0a2b7a',
+    midCorner: '#041238',
+    arcCore: '#2563eb',
+    arcHot: '#93c5fd',
+    arcAura: 'rgba(37, 99, 235, 0.36)',
   },
   violet: {
-    bgDark: '#060411',
-    bgLight: '#f7f4ff',
-    bloom1: 'rgba(147, 51, 234, 0.28)',
-    bloom2: 'rgba(219, 39, 119, 0.24)',
-    horizon: 'rgba(192, 132, 252, 0.42)',
-    conic: '#c084fc, #f472b6, #818cf8, #38bdf8, #c084fc',
-    surge: 'rgba(192, 132, 252, 0.55)',
+    bgDark: '#04020c',
+    bgLight: '#f6f3ff',
+    deepCorner: '#4c1d95',
+    midCorner: '#1e0b42',
+    arcCore: '#8b5cf6',
+    arcHot: '#ddd6fe',
+    arcAura: 'rgba(139, 92, 246, 0.34)',
   },
   emerald: {
-    bgDark: '#020b09',
+    bgDark: '#010807',
     bgLight: '#f1fcf8',
-    bloom1: 'rgba(16, 185, 129, 0.26)',
-    bloom2: 'rgba(6, 182, 212, 0.24)',
-    horizon: 'rgba(52, 211, 153, 0.40)',
-    conic: '#34d399, #22d3ee, #10b981, #38bdf8, #34d399',
-    surge: 'rgba(52, 211, 153, 0.52)',
+    deepCorner: '#065f46',
+    midCorner: '#022c22',
+    arcCore: '#10b981',
+    arcHot: '#a7f3d0',
+    arcAura: 'rgba(16, 185, 129, 0.32)',
   },
   crimson: {
-    bgDark: '#0d0307',
-    bgLight: '#fff4f6',
-    bloom1: 'rgba(225, 29, 72, 0.26)',
-    bloom2: 'rgba(234, 88, 12, 0.22)',
-    horizon: 'rgba(251, 113, 133, 0.40)',
-    conic: '#fb7185, #fb923c, #c084fc, #f43f5e, #fb7185',
-    surge: 'rgba(251, 113, 133, 0.52)',
+    bgDark: '#090205',
+    bgLight: '#fff3f5',
+    deepCorner: '#881337',
+    midCorner: '#3b0718',
+    arcCore: '#f43f5e',
+    arcHot: '#fecdd3',
+    arcAura: 'rgba(244, 63, 94, 0.32)',
   },
   solar: {
-    bgDark: '#0c0702',
+    bgDark: '#080501',
     bgLight: '#fffaf0',
-    bloom1: 'rgba(217, 119, 6, 0.26)',
-    bloom2: 'rgba(234, 88, 12, 0.22)',
-    horizon: 'rgba(251, 191, 36, 0.38)',
-    conic: '#fbbf24, #fb923c, #f43f5e, #38bdf8, #fbbf24',
-    surge: 'rgba(251, 191, 36, 0.50)',
+    deepCorner: '#92400e',
+    midCorner: '#3d1a04',
+    arcCore: '#f59e0b',
+    arcHot: '#fde68a',
+    arcAura: 'rgba(245, 158, 11, 0.32)',
   },
 };
 
 export function NeonStageBackground({ theme, accent, state, pulseKey }: Props) {
+  const uid = useId().replace(/:/g, '');
   const p = PALETTES[accent] || PALETTES.aurora;
   const isDark = theme === 'dark';
   const isActive = state !== 'idle';
@@ -76,70 +78,101 @@ export function NeonStageBackground({ theme, accent, state, pulseKey }: Props) {
       className="fixed inset-0 z-0 overflow-hidden pointer-events-none transition-colors duration-500"
       style={{ backgroundColor: isDark ? p.bgDark : p.bgLight }}
     >
-      {/* Subtle Top-Left Ambient Radial Bloom */}
+      {/* Lower-Right Royal Sapphire Atmospheric Depth (matches reference image) */}
       <div
-        className="absolute -top-[22%] -left-[15%] h-[65vmax] w-[65vmax] rounded-full"
+        className="absolute inset-0"
         style={{
-          background: `radial-gradient(circle, ${p.bloom1} 0%, transparent 65%)`,
-          opacity: isDark ? (isActive ? 0.95 : 0.62) : isActive ? 0.5 : 0.3,
-          animation: `prime-nebula-1 ${isActive ? '5.5s' : '12s'} ease-in-out infinite`,
-          willChange: 'transform',
-        }}
-      />
-
-      {/* Subtle Bottom-Right Counter Radial Bloom */}
-      <div
-        className="absolute -bottom-[24%] -right-[15%] h-[68vmax] w-[68vmax] rounded-full"
-        style={{
-          background: `radial-gradient(circle, ${p.bloom2} 0%, transparent 65%)`,
-          opacity: isDark ? (isActive ? 0.95 : 0.58) : isActive ? 0.48 : 0.28,
-          animation: `prime-nebula-2 ${isActive ? '6.5s' : '14s'} ease-in-out infinite`,
-          willChange: 'transform',
-        }}
-      />
-
-      {/* Gemini-Style Bottom Edge Horizon Light */}
-      <div
-        className="absolute inset-x-[-10%] -bottom-10 h-44"
-        style={{
-          background: `radial-gradient(ellipse 65% 85% at 50% 100%, ${p.horizon} 0%, ${p.bloom2} 42%, transparent 76%)`,
-          opacity: isActive ? 1 : isDark ? 0.52 : 0.28,
-          animation: `prime-horizon-wave ${isActive ? '2.4s' : '5.5s'} ease-in-out infinite`,
+          background: isDark
+            ? `radial-gradient(circle at 86% 84%, ${p.deepCorner} 0%, ${p.midCorner} 36%, transparent 72%)`
+            : `radial-gradient(circle at 86% 84%, ${p.arcAura} 0%, transparent 65%)`,
+          animation: `prime-sapphire-breathe ${isActive ? '4.5s' : '10s'} ease-in-out infinite`,
           willChange: 'transform, opacity',
         }}
       />
 
-      {/* Gemini Mobile Animated Neon Perimeter Edge Beam */}
-      <div
-        className="absolute inset-0 transition-opacity duration-300"
-        style={{
-          padding: isActive ? '2.5px' : '1.5px',
-          opacity: isActive ? 0.95 : isDark ? 0.45 : 0.3,
-          background: `conic-gradient(from var(--prime-angle), ${p.conic})`,
-          animation: `prime-spin-angle ${isActive ? '2.4s' : '7.5s'} linear infinite`,
-          WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-          WebkitMaskComposite: 'xor',
-          maskComposite: 'exclude',
-        }}
-      />
+      {/* Precision Sweeping Neon Energy Arc */}
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          {/* Soft wide glow gradient along the sweeping curve */}
+          <linearGradient id={`${uid}-aura`} x1="12%" y1="78%" x2="100%" y2="30%">
+            <stop offset="0%" stopColor={p.arcCore} stopOpacity="0" />
+            <stop offset="35%" stopColor={p.arcCore} stopOpacity="0.22" />
+            <stop offset="72%" stopColor={p.arcCore} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={p.arcHot} stopOpacity="0.18" />
+          </linearGradient>
 
-      {/* Soft Inward Edge Luminescence */}
-      <div
-        className="absolute inset-0 transition-opacity duration-500"
-        style={{
-          opacity: isActive ? 0.85 : isDark ? 0.35 : 0.18,
-          boxShadow: `inset 0 0 38px 1px ${p.bloom1}, inset 0 -24px 48px 2px ${p.bloom2}`,
-        }}
-      />
+          {/* Razor-sharp luminous core beam gradient */}
+          <linearGradient id={`${uid}-beam`} x1="10%" y1="80%" x2="100%" y2="28%">
+            <stop offset="0%" stopColor={p.arcCore} stopOpacity="0" />
+            <stop offset="28%" stopColor={p.arcCore} stopOpacity="0.45" />
+            <stop offset="68%" stopColor={p.arcHot} stopOpacity={isActive ? '1' : '0.88'} />
+            <stop offset="92%" stopColor={p.arcCore} stopOpacity="0.65" />
+            <stop offset="100%" stopColor={p.arcCore} stopOpacity="0" />
+          </linearGradient>
 
-      {/* One-Shot Neon Edge Surge on Message Send */}
+          {/* Traveling photon pulse gradient */}
+          <linearGradient id={`${uid}-pulse`} x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={p.arcCore} stopOpacity="0" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity={isActive ? '0.95' : '0.65'} />
+            <stop offset="100%" stopColor={p.arcHot} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {/* Wide Soft Sapphire Underglow Band */}
+        <path
+          d="M 140 765 Q 890 735 1470 295"
+          fill="none"
+          stroke={`url(#${uid}-aura)`}
+          strokeWidth={isActive ? '44' : '32'}
+          strokeLinecap="round"
+        />
+
+        {/* Secondary Mid-Glow Halo */}
+        <path
+          d="M 160 760 Q 890 730 1465 290"
+          fill="none"
+          stroke={`url(#${uid}-aura)`}
+          strokeWidth={isActive ? '14' : '10'}
+          strokeLinecap="round"
+        />
+
+        {/* Razor-Sharp Luminous Cobalt Arc */}
+        <path
+          d="M 180 756 Q 890 726 1460 286"
+          fill="none"
+          stroke={`url(#${uid}-beam)`}
+          strokeWidth={isActive ? '2.8' : '2'}
+          strokeLinecap="round"
+        />
+
+        {/* Continuous Traveling Energy Wave Along the Arc */}
+        <path
+          d="M 180 756 Q 890 726 1460 286"
+          fill="none"
+          stroke={`url(#${uid}-pulse)`}
+          strokeWidth={isActive ? '3.4' : '2.2'}
+          strokeLinecap="round"
+          strokeDasharray="240 960"
+          style={{
+            animation: `prime-arc-pulse ${isActive ? '2.2s' : '6.5s'} linear infinite`,
+            willChange: 'stroke-dashoffset',
+          }}
+        />
+      </svg>
+
+      {/* One-Shot Wave Flash on Message Send */}
       {pulseKey > 0 && (
         <div
           key={pulseKey}
           className="absolute inset-0"
           style={{
-            boxShadow: `inset 0 0 60px 6px ${p.surge}`,
-            animation: 'prime-edge-surge 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+            background: `radial-gradient(circle at 82% 76%, ${p.arcAura} 0%, transparent 62%)`,
+            animation: 'prime-send-wave 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards',
             willChange: 'transform, opacity',
           }}
         />
